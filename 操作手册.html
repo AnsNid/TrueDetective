@@ -1,0 +1,2989 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>真探 · 海外涉华信息智能核查平台操作手册</title>
+  <meta name="description" content="海外涉华信息智能核查平台全功能交互式操作手册，涵盖九环节核查闭环、双体系六角色权限、账号登录、界面总览、九大功能模块、常见问题与名词说明。" />
+  <style>
+    /* ==========================================================================
+       真探操作手册 · Forensic Editorial Dossier Design System
+       Color Tokens (three-part contract):
+         Archival Ash (#F1EFEA)    : Page stock. Cool mineral off-white, never pure white.
+         Folio Card   (#FAF9F6)    : Elevated card surface. Distinct from stock.
+         Recessed Tin (#E6E3DC)    : Table headers, inset chips, control tracks.
+         Press Ink    (#14181F)    : Primary ink. Deep charcoal-slate, never pure black.
+         Body Ink     (#333A46)    : Readable prose ink.
+         Meta Slate   (#555D6B)    : Secondary metadata. Passes WCAG AA >= 4.5:1.
+         Vermilion    (#B83422)    : Locked single editorial & verdict accent.
+         Vermilion Ink(#962718)    : Small accent text on light stock (>= 6.5:1).
+       ========================================================================== */
+    :root {
+      --stock: #F1EFEA;
+      --surface: #FAF9F6;
+      --inset: #E6E3DC;
+      --inset-hover: #DDD9D0;
+      --ink: #14181F;
+      --ink-2: #333A46;
+      --muted: #555D6B;
+      --accent: #B83422;
+      --accent-ink: #962718;
+      --accent-soft: rgba(184, 52, 34, 0.085);
+      --accent-border: rgba(184, 52, 34, 0.24);
+      --on-accent: #FAF9F6;
+      --ok: #1D6F52;
+      --ok-soft: rgba(29, 111, 82, 0.10);
+      --warn: #9A5B13;
+      --warn-soft: rgba(154, 91, 19, 0.10);
+      --border: rgba(20, 24, 31, 0.095);
+      --border-strong: rgba(20, 24, 31, 0.18);
+      --shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 8px 24px -12px rgba(20, 24, 31, 0.09);
+      --shadow-lg: 0 28px 70px -30px rgba(20, 24, 31, 0.24);
+      --radius-sm: 8px;
+      --radius: 14px;
+      --radius-lg: 20px;
+      --font-display: 'Noto Serif SC', 'Songti SC', 'STSong', 'Source Han Serif SC', Georgia, serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+      --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 84px;
+      font-size: 16px;
+    }
+
+    body {
+      background-color: var(--stock);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-weight: 400;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* Subtle archival grain substrate (z-index: 1) */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.026;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Subtle drafting rule backdrop (z-index: 0) */
+    .drafting-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(20, 24, 31, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(20, 24, 31, 0.025) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7) 0%, transparent 48%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7) 0%, transparent 48%);
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 5;
+    }
+
+    /* Skip link for keyboard accessibility */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 12px;
+      z-index: 100;
+      background: var(--ink);
+      color: var(--surface);
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .skip-link:focus {
+      left: 16px;
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Focus visibility */
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      color: var(--ink);
+      text-wrap: balance;
+    }
+    p {
+      text-wrap: pretty;
+      color: var(--ink-2);
+    }
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sticky Top Navigation (single line, <= 68px) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 64px;
+      background: rgba(241, 239, 234, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1260px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+    .brand-seal {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: var(--on-accent);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      box-shadow: 0 2px 8px rgba(184, 52, 34, 0.25);
+    }
+    .brand-text {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .brand-sub {
+      color: var(--muted);
+      font-weight: 400;
+      margin-left: 6px;
+      font-size: 13px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-link {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 7px 11px;
+      border-radius: 7px;
+      white-space: nowrap;
+      transition: color 0.18s var(--ease-out), background-color 0.18s var(--ease-out);
+    }
+    .nav-link:hover {
+      color: var(--ink);
+      background: rgba(20, 24, 31, 0.05);
+    }
+    .nav-link.is-active {
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.18s var(--ease-out), transform 0.18s var(--ease-out), background-color 0.18s;
+    }
+    .btn-ghost:hover {
+      border-color: rgba(20, 24, 31, 0.32);
+      background: var(--stock);
+    }
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--inset);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 20px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: var(--accent);
+      color: var(--on-accent);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px -6px rgba(184, 52, 34, 0.42);
+      transition: transform 0.2s var(--ease-out), background-color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+    }
+    .btn-primary:hover {
+      background: #9F2B1B;
+      transform: translateY(-1px);
+      box-shadow: 0 10px 22px -6px rgba(184, 52, 34, 0.48);
+    }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 20px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.2s var(--ease-out), background-color 0.2s var(--ease-out);
+    }
+    .btn-secondary:hover {
+      border-color: var(--ink);
+      background: var(--inset);
+    }
+
+    /* Container & Section Rhythm */
+    .container {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 0 28px;
+    }
+    .section {
+      padding: 72px 0;
+      border-top: 1px solid var(--border);
+    }
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+    }
+    .chapter-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-ink);
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+      display: block;
+    }
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(26px, 3vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.14;
+    }
+    .section-desc {
+      max-width: 56ch;
+      font-size: 15px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    /* Reveal animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.65s var(--ease-out), transform 0.65s var(--ease-out);
+    }
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       HERO · Asymmetric Editorial Masthead
+       ========================================================================== */
+    .hero {
+      padding: 56px 0 64px;
+      display: grid;
+      grid-template-columns: 1.18fr 0.92fr;
+      gap: 40px;
+      align-items: center;
+      min-height: min(78dvh, 720px);
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+    .hero-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(34px, 4.3vw, 56px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      margin-bottom: 18px;
+    }
+    .hero h1 .accent-word {
+      color: var(--accent);
+    }
+    .hero-lead {
+      font-size: 17px;
+      line-height: 1.7;
+      color: var(--ink-2);
+      max-width: 54ch;
+      margin-bottom: 26px;
+    }
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .hero-meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .hero-meta-strip strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* Hero Dossier Summary Card */
+    .dossier-card {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      padding: 26px;
+      position: relative;
+      overflow: hidden;
+    }
+    .dossier-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .dossier-card-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: 0.04em;
+    }
+    .dossier-stamp {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-ink);
+      border: 1.5px solid var(--accent);
+      padding: 2px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.06em;
+    }
+    .dossier-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-tile {
+      background: var(--stock);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+    }
+    .stat-num {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--ink);
+      letter-spacing: -0.03em;
+    }
+    .stat-label {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .dossier-toc {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .toc-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: var(--inset);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background-color 0.18s, color 0.18s;
+    }
+    .toc-chip:hover {
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+    }
+    .toc-chip span.mono {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ==========================================================================
+       Section 1: Interactive 9-Stage Pipeline & Dual-Track Review
+       ========================================================================== */
+    .pipeline-rail {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .stage-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 12px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      text-align: left;
+      min-height: 82px;
+      transition: border-color 0.18s var(--ease-out), background-color 0.18s, transform 0.18s var(--ease-out), box-shadow 0.18s;
+    }
+    .stage-btn:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+    .stage-btn.is-active {
+      background: var(--ink);
+      color: var(--surface);
+      border-color: var(--ink);
+      box-shadow: var(--shadow);
+    }
+    .stage-btn.is-active .stage-num {
+      color: #F4A295;
+    }
+    .stage-btn.is-active .stage-kind {
+      background: rgba(250, 249, 246, 0.14);
+      color: var(--surface);
+    }
+    .stage-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-ink);
+    }
+    .stage-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+    .stage-kind {
+      margin-top: auto;
+      font-size: 10.5px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--inset);
+      color: var(--muted);
+    }
+
+    .pipeline-inspector {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .inspector-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--inset);
+      color: var(--ink-2);
+    }
+    .badge-accent {
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+    }
+    .badge-ok {
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+    .badge-warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+    .inspector-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .detail-box {
+      background: var(--stock);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .detail-box-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .detail-box-val {
+      font-size: 13.5px;
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    /* Review Loop Panel */
+    .review-loop-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .track-block {
+      background: var(--stock);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+    }
+    .track-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .level-chain {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12.5px;
+    }
+    .level-node {
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .level-arrow {
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+    .reject-note {
+      font-size: 13px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-ink);
+      line-height: 1.55;
+    }
+
+    /* ==========================================================================
+       Section 2: Interactive Role Perspective Simulator & Matrix
+       ========================================================================== */
+    .role-selector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .role-pill {
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.18s var(--ease-out);
+    }
+    .role-pill:hover {
+      background: var(--inset);
+    }
+    .role-pill.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+      box-shadow: 0 6px 16px -6px rgba(184, 52, 34, 0.4);
+    }
+    .role-pill .sys-tag {
+      font-size: 11px;
+      font-weight: 500;
+      opacity: 0.78;
+    }
+
+    .role-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .role-info-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .role-info-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .role-info-val {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    .menu-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .menu-chip {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: var(--inset);
+      color: var(--ink);
+      font-weight: 500;
+    }
+    .menu-chip.is-hidden {
+      opacity: 0.36;
+      text-decoration: line-through;
+    }
+
+    /* Tables */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      text-align: left;
+    }
+    th, td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      background: var(--inset);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    tbody tr:hover td {
+      background: rgba(20, 24, 31, 0.02);
+    }
+    .col-center {
+      text-align: center;
+    }
+    .col-highlight {
+      background: var(--accent-soft) !important;
+      color: var(--accent-ink);
+      font-weight: 700;
+    }
+    th.col-highlight {
+      background: var(--accent) !important;
+      color: var(--on-accent) !important;
+    }
+    .perm-yes {
+      display: inline-grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .perm-no {
+      color: var(--muted);
+      opacity: 0.45;
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       Section 3: Login & Account Tabs + Seed Account Strip
+       ========================================================================== */
+    .auth-layout {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px;
+      background: var(--inset);
+      border-radius: 11px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      flex: 1 1 auto;
+      min-height: 38px;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s var(--ease-out);
+    }
+    .tab-btn:hover {
+      color: var(--ink);
+    }
+    .tab-btn.is-active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(20, 24, 31, 0.08);
+    }
+    .tab-panel {
+      display: none;
+    }
+    .tab-panel.is-active {
+      display: block;
+    }
+    .step-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      background: var(--stock);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+    .step-idx {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: var(--surface);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      margin-top: 1px;
+    }
+    .seed-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .seed-card {
+      background: var(--stock);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .seed-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .seed-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .seed-cred {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .copy-btn {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.16s, border-color 0.16s;
+    }
+    .copy-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    /* ==========================================================================
+       Section 4: Interactive Shell Blueprint (Component-as-Feature)
+       ========================================================================== */
+    .blueprint-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+    .shell-diagram {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 156px 1fr;
+      grid-template-rows: auto 1fr auto;
+      gap: 12px;
+      min-height: 340px;
+      box-shadow: var(--shadow);
+    }
+    .zone-btn {
+      border: 1px dashed var(--border-strong);
+      background: var(--stock);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      transition: all 0.18s var(--ease-out);
+    }
+    .zone-btn:hover {
+      border-style: solid;
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .zone-btn.is-active {
+      border-style: solid;
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+    .zone-btn.is-active .zone-sub {
+      color: rgba(250, 249, 246, 0.85);
+    }
+    .zone-sidebar {
+      grid-row: 1 / 3;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .zone-topbar {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .zone-topbar .zone-btn {
+      padding: 8px 6px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .zone-main {
+      background: var(--inset);
+      border-radius: 8px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+    }
+    .zone-audit {
+      grid-column: 1 / 3;
+    }
+    .zone-title {
+      font-size: 13px;
+      font-weight: 700;
+      display: block;
+    }
+    .zone-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      display: block;
+      margin-top: 3px;
+    }
+    .status-lights-demo {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .light-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--stock);
+      border: 1px solid var(--border);
+      font-weight: 500;
+    }
+    .dot-ok { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    .dot-off { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.45; }
+
+    /* ==========================================================================
+       Section 5: 9 Feature Modules (Sticky Rail + Focus / All View)
+       ========================================================================== */
+    .modules-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .module-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .mod-pill {
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .mod-pill:hover {
+      background: var(--inset);
+      color: var(--ink);
+    }
+    .mod-pill.is-active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--surface);
+    }
+
+    .module-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .module-panel.is-hidden {
+      display: none;
+    }
+    .module-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .module-header h3 {
+      font-family: var(--font-display);
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .module-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .note-box {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--stock);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      color: var(--ink-2);
+    }
+    .note-box strong {
+      color: var(--ink);
+    }
+    .note-box ul {
+      margin-top: 8px;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    /* Case Workbench A-I sub-tabs */
+    .subtab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .subtab-btn {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--stock);
+      color: var(--ink-2);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .subtab-btn.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-ink);
+    }
+    .subtab-panel {
+      display: none;
+    }
+    .subtab-panel.is-active {
+      display: block;
+    }
+
+    .split-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    .mini-card {
+      background: var(--stock);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+    }
+    .mini-card h4 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    /* ==========================================================================
+       Section 6: Searchable FAQ & Value Screening Comparison
+       ========================================================================== */
+    .faq-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .search-input-wrap {
+      position: relative;
+      flex: 1 1 280px;
+      max-width: 420px;
+    }
+    .search-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px 0 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+    }
+    .search-input::placeholder {
+      color: var(--muted);
+    }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .faq-layout {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .faq-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+    .faq-trigger {
+      width: 100%;
+      min-height: 50px;
+      padding: 13px 16px;
+      background: transparent;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .faq-trigger:hover {
+      background: rgba(20, 24, 31, 0.025);
+    }
+    .faq-chevron {
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      color: var(--muted);
+      transition: transform 0.2s var(--ease-out);
+    }
+    .faq-item.is-open .faq-chevron {
+      transform: rotate(45deg);
+      color: var(--accent-ink);
+    }
+    .faq-body {
+      display: none;
+      padding: 0 16px 15px;
+      font-size: 14px;
+      color: var(--ink-2);
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+    .faq-item.is-open .faq-body {
+      display: block;
+    }
+
+    /* ==========================================================================
+       Section 7: Glossary Cards
+       ========================================================================== */
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .glossary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .glossary-card.is-wide {
+      grid-column: span 2;
+    }
+    .glossary-term {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .verdict-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .verdict-chip {
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--stock);
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0 48px;
+      margin-top: 24px;
+    }
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Global Search Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(20, 24, 31, 0.48);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 10vh 16px 24px;
+    }
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 620px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .modal-search-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-search-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      color: var(--ink);
+      outline: none;
+    }
+    .modal-results {
+      max-height: 380px;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .search-result-item {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--ink);
+    }
+    .search-result-item:hover {
+      background: var(--accent-soft);
+    }
+    .search-result-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .search-result-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 70;
+      background: var(--ink);
+      color: var(--surface);
+      padding: 11px 16px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+    }
+    .toast.is-shown {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1040px) {
+      .hero { grid-template-columns: 1fr; min-height: auto; padding: 36px 0 44px; }
+      .pipeline-rail { grid-template-columns: repeat(3, 1fr); }
+      .pipeline-inspector,
+      .auth-layout,
+      .blueprint-grid,
+      .faq-layout { grid-template-columns: 1fr; }
+      .role-summary-grid { grid-template-columns: repeat(2, 1fr); }
+      .glossary-card.is-wide { grid-column: span 1; }
+    }
+
+    @media (max-width: 720px) {
+      .topbar-inner, .container { padding: 0 16px; }
+      .brand-sub, .nav-links { display: none; }
+      .section { padding: 48px 0; }
+      .pipeline-rail { grid-template-columns: repeat(2, 1fr); }
+      .inspector-detail-grid,
+      .role-summary-grid,
+      .split-2,
+      .dossier-toc { grid-template-columns: 1fr; }
+      .shell-diagram { grid-template-columns: 1fr; }
+      .zone-sidebar { grid-row: auto; }
+      .zone-topbar { grid-template-columns: repeat(2, 1fr); }
+      .zone-audit { grid-column: auto; }
+      .module-panel { padding: 18px; }
+    }
+
+    /* Mandatory Reduced Motion Fallback */
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+      .reveal {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+
+    /* Print Stylesheet */
+    @media print {
+      body { background: #FAF9F6; }
+      body::before, .drafting-bg, .topbar, .nav-actions, .modules-controls, .faq-toolbar, .modal-backdrop, .toast {
+        display: none !important;
+      }
+      .section { padding: 24px 0; break-inside: avoid-page; }
+      .module-panel.is-hidden { display: block !important; }
+      .subtab-panel { display: block !important; margin-bottom: 14px; }
+      .faq-body { display: block !important; }
+      .card, .module-panel, .table-wrap { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main" class="skip-link">跳至正文内容</a>
+  <div class="drafting-bg" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Sticky Navigation -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#top" class="brand-mark">
+          <span class="brand-seal" aria-hidden="true">探</span>
+          <span class="brand-text">真探操作手册<span class="brand-sub">海外涉华信息智能核查平台</span></span>
+        </a>
+
+        <nav class="nav-links" aria-label="手册章节导航">
+          <a href="#ch-pipeline" class="nav-link">核心流程</a>
+          <a href="#ch-roles" class="nav-link">角色权限</a>
+          <a href="#ch-auth" class="nav-link">登录账号</a>
+          <a href="#ch-layout" class="nav-link">界面总览</a>
+          <a href="#ch-modules" class="nav-link">功能操作</a>
+          <a href="#ch-faq" class="nav-link">常见问题</a>
+          <a href="#ch-glossary" class="nav-link">名词说明</a>
+        </nav>
+
+        <div class="nav-actions">
+          <button type="button" class="btn-ghost" id="openSearchBtn" aria-label="检索手册内容">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>检索</span>
+            <span class="kbd-hint">⌘K</span>
+          </button>
+          <button type="button" class="btn-ghost" id="printManualBtn" aria-label="打印或导出PDF">
+            <span>打印</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="container">
+      <!-- HERO: Asymmetric Dossier Masthead -->
+      <section id="top" class="hero">
+        <div>
+          <div class="hero-eyebrow">
+            <span class="hero-dot" aria-hidden="true"></span>
+            <span>DOC-MANUAL · 2026-12-02 · 工作室体系与教学体系通用</span>
+          </div>
+          <h1>海外涉华信息智能核查平台<br /><span class="accent-word">标准化操作手册</span></h1>
+          <p class="hero-lead">
+            面向平台全体使用人员（工作室体系与教学体系）。从线索提交、九环节自动化证据溯源，到四级人工审核定论与教学案例沉淀，一页查阅全链路操作规范。
+          </p>
+          <div class="hero-cta-row">
+            <a href="#ch-pipeline" class="btn-primary">探索 9 环节核查闭环</a>
+            <a href="#ch-roles" class="btn-secondary">按角色查询菜单与权限</a>
+          </div>
+          <div class="hero-meta-strip">
+            <span><strong>编写日期：</strong>2026-12-02</span>
+            <span><strong>依据范围：</strong>当前系统已上线功能</span>
+            <span><strong>适用体系：</strong>工作室四级体系 / 教学双角色体系</span>
+          </div>
+        </div>
+
+        <aside class="dossier-card" aria-label="手册核心结构概览">
+          <div class="dossier-card-header">
+            <span class="dossier-card-title">SYSTEM SPECIFICATION INDEX</span>
+            <span class="dossier-stamp">AI 辅助 · 人工定论</span>
+          </div>
+          <div class="dossier-stats">
+            <div class="stat-tile">
+              <div class="stat-num">9</div>
+              <div class="stat-label">标准化核查环节（线索至归档）</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-num">6</div>
+              <div class="stat-label">双体系角色（工作室 4 / 教学 2）</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-num">9</div>
+              <div class="stat-label">核心功能模块（5.1 至 5.9）</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-num">48h</div>
+              <div class="stat-label">待人工审核默认倒计时限</div>
+            </div>
+          </div>
+          <div class="dossier-toc">
+            <a href="#ch-pipeline" class="toc-chip"><span>1. 平台简介与流程</span><span class="mono">01</span></a>
+            <a href="#ch-roles" class="toc-chip"><span>2. 角色与权限矩阵</span><span class="mono">02</span></a>
+            <a href="#ch-auth" class="toc-chip"><span>3. 登录与账号管理</span><span class="mono">03</span></a>
+            <a href="#ch-layout" class="toc-chip"><span>4. 界面总览与留痕</span><span class="mono">04</span></a>
+            <a href="#ch-modules" class="toc-chip"><span>5. 功能操作说明</span><span class="mono">05</span></a>
+            <a href="#ch-faq" class="toc-chip"><span>6. 常见问题排查</span><span class="mono">06</span></a>
+            <a href="#ch-glossary" class="toc-chip"><span>7. 核心名词说明</span><span class="mono">07</span></a>
+            <a href="#mod-workbench" class="toc-chip" data-jump-mod="mod-case"><span>案件工作台 A 至 I</span><span class="mono">5.4</span></a>
+          </div>
+        </aside>
+      </section>
+
+      <!-- CHAPTER 01: 平台简介与核心流程 -->
+      <section id="ch-pipeline" class="section reveal">
+        <div class="section-head">
+          <div>
+            <span class="chapter-tag">第 01 章 · 核心流程</span>
+            <h2 class="section-title">九环节标准化核查闭环</h2>
+            <p class="section-desc">
+              提交线索后，系统自动创建案件并按 9 个环节推进。AI 负责拆解、多语检索与信源评分，最终由人工逐级审核定论，AI 不直接判定真假。点击任意环节查看详情。
+            </p>
+          </div>
+          <span class="badge badge-accent">提交线索 → 自动核查(2–8) → 人工审核(9) → 结案归档</span>
+        </div>
+
+        <div class="pipeline-rail" role="tablist" aria-label="九个核查环节">
+          <!-- Populated cleanly via JS or static HTML; static HTML ensures progressive enhancement! -->
+          <button type="button" class="stage-btn is-active" role="tab" aria-selected="true" data-stage="1">
+            <span class="stage-num">01</span>
+            <span class="stage-name">线索接收</span>
+            <span class="stage-kind">人工提交</span>
+          </button>
+          <button type="button" class="stage-btn" role="tab" aria-selected="false" data-stage="2">
+            <span class="stage-num">02</span>
+            <span class="stage-name">价值初筛</span>
+            <span class="stage-kind">自动触发</span>
+          </button>
+          <button type="button" class="stage-btn" role="tab" aria-selected="false" data-stage="3">
+            <span class="stage-num">03</span>
+            <span class="stage-name">主张拆解</span>
+            <span class="stage-kind">自动核查</span>
+          </button>
+          <button type="button" class="stage-btn" role="tab" aria-selected="false" data-stage="4">
+            <span class="stage-num">04</span>
+            <span class="stage-name">多语种检索</span>
+            <span class="stage-kind">自动核查</span>
+          </button>
+          <button type="button" class="stage-btn" role="tab" aria-selected="false" data-stage="5">
+            <span class="stage-num">05</span>
+            <span class="stage-name">出处追踪</span>
+            <span class="stage-kind">自动核查</span>
+          </button>
+          <button type="button" class="stage-btn" role="tab" aria-selected="false" data-stage="6">
+            <span class="stage-num">06</span>
+            <span class="stage-name">交叉验证</span>
+            <span class="stage-kind">自动核查</span>
+          </button>
+          <button type="button" class="stage-btn" role="tab" aria-selected="false" data-stage="7">
+            <span class="stage-num">07</span>
+            <span class="stage-name">信源评价</span>
+            <span class="stage-kind">自动核查</span>
+          </button>
+          <button type="button" class="stage-btn" role="tab" aria-selected="false" data-stage="8">
+            <span class="stage-num">08</span>
+            <span class="stage-name">报告生成</span>
+            <span class="stage-kind">自动/可编辑</span>
+          </button>
+          <button type="button" class="stage-btn" role="tab" aria-selected="false" data-stage="9">
+            <span class="stage-num">09</span>
+            <span class="stage-name">人工审核</span>
+            <span class="stage-kind">逐级定论</span>
+          </button>
+        </div>
+
+        <div class="pipeline-inspector">
+          <div class="card" id="stageInspector" aria-live="polite">
+            <div class="inspector-head">
+              <div>
+                <span class="mono" style="font-size:12px; color:var(--accent-ink); font-weight:700;" id="stCode">STAGE 01 / 09</span>
+                <h3 style="font-size:22px; font-weight:800; margin-top:2px;" id="stTitle">线索接收</h3>
+              </div>
+              <span class="badge badge-accent" id="stMode">线索中心发起</span>
+            </div>
+            <p id="stDesc" style="font-size:15px;">提交待核查的信息。在「线索中心」填写标题、外文原文或转写文本，系统自动创建核查案件，并随即执行环节 2 价值初筛。</p>
+            <div class="inspector-detail-grid">
+              <div class="detail-box">
+                <div class="detail-box-label">触发方式与前提</div>
+                <div class="detail-box-val" id="stTrigger">所有角色均可提交；提交后原文不可修改。</div>
+              </div>
+              <div class="detail-box">
+                <div class="detail-box-label">核心产出物</div>
+                <div class="detail-box-val" id="stOutput">生成案件编号（如 FC-2026-0017）与线索记录，进入案件工作台。</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="review-loop-card">
+            <div>
+              <h3 style="font-size:17px; font-weight:700; margin-bottom:12px;">环节 9 审核流转与驳回回路</h3>
+              <div class="track-block" style="margin-bottom:10px;">
+                <div class="track-title">
+                  <span>工作室案件（四级逐级审核）</span>
+                  <span class="badge">第④级通过即结案</span>
+                </div>
+                <div class="level-chain">
+                  <span class="level-node">成员 ①</span>
+                  <span class="level-arrow">→</span>
+                  <span class="level-node">部长 ②</span>
+                  <span class="level-arrow">→</span>
+                  <span class="level-node">负责人 ③</span>
+                  <span class="level-arrow">→</span>
+                  <span class="level-node">总编 ④</span>
+                </div>
+              </div>
+              <div class="track-block">
+                <div class="track-title">
+                  <span>教学案件（单级终审）</span>
+                  <span class="badge badge-ok">通过即结案</span>
+                </div>
+                <div class="level-chain">
+                  <span class="level-node">学生提交线索</span>
+                  <span class="level-arrow">→</span>
+                  <span class="level-node">老师核查与单级终审</span>
+                </div>
+              </div>
+            </div>
+            <div class="reject-note">
+              <strong>退回重做机制：</strong>任一级审核选择「退回重做」后，案件退回环节 8「报告修改中」，修改并重新提交后需从 <strong>①成员级</strong> 重新逐级审核。结案后可导出 PDF / Word 报告，并沉淀为教学案例。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHAPTER 02: 角色与权限 -->
+      <section id="ch-roles" class="section reveal">
+        <div class="section-head">
+          <div>
+            <span class="chapter-tag">第 02 章 · 角色与权限</span>
+            <h2 class="section-title">双体系六角色权限模拟器</h2>
+            <p class="section-desc">
+              平台包含工作室与教学两套账号体系。点击下方任意角色，即时查看该角色登录后的默认页、左侧可见菜单、数据可见范围以及权限矩阵高亮列。
+            </p>
+          </div>
+        </div>
+
+        <div class="role-selector" role="tablist" aria-label="选择角色查看权限">
+          <button type="button" class="role-pill is-active" data-role="chief">总编 <span class="sys-tag">工作室体系</span></button>
+          <button type="button" class="role-pill" data-role="director">工作室负责人 <span class="sys-tag">工作室体系</span></button>
+          <button type="button" class="role-pill" data-role="minister">部长 <span class="sys-tag">工作室体系</span></button>
+          <button type="button" class="role-pill" data-role="member">成员 <span class="sys-tag">工作室体系</span></button>
+          <button type="button" class="role-pill" data-role="teacher">授课老师/实验员 <span class="sys-tag">教学体系</span></button>
+          <button type="button" class="role-pill" data-role="student">学生 <span class="sys-tag">教学体系</span></button>
+        </div>
+
+        <div class="role-summary-grid" aria-live="polite">
+          <div class="role-info-box">
+            <div class="role-info-label">角色定位与说明</div>
+            <div class="role-info-val" id="rDesc">最高权限，可查看两套体系的全部数据，可越级代审</div>
+          </div>
+          <div class="role-info-box">
+            <div class="role-info-label">登录后默认页</div>
+            <div class="role-info-val" id="rDefault">工作台</div>
+          </div>
+          <div class="role-info-box">
+            <div class="role-info-label">数据可见范围</div>
+            <div class="role-info-val" id="rScope">工作室与教学全部案件</div>
+          </div>
+          <div class="role-info-box">
+            <div class="role-info-label">左侧可见菜单（共 8 项）</div>
+            <div class="menu-chips" id="rMenus"></div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="permMatrix">
+            <thead>
+              <tr>
+                <th>功能模块与操作项</th>
+                <th class="col-center col-highlight" data-col="chief">总编</th>
+                <th class="col-center" data-col="director">负责人</th>
+                <th class="col-center" data-col="minister">部长</th>
+                <th class="col-center" data-col="member">成员</th>
+                <th class="col-center" data-col="teacher">老师</th>
+                <th class="col-center" data-col="student">学生</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>工作台</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-yes">✓</span></td><td class="col-center" data-col="teacher"><span class="perm-no">·</span></td><td class="col-center" data-col="student"><span class="perm-no">·</span></td></tr>
+              <tr><td>新建线索（任务）</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-yes">✓</span></td><td class="col-center" data-col="teacher"><span class="perm-yes">✓</span></td><td class="col-center" data-col="student"><span class="perm-yes">✓</span></td></tr>
+              <tr><td>查看核查任务、案件详情</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-yes">✓</span></td><td class="col-center" data-col="teacher"><span class="perm-yes">✓</span></td><td class="col-center" data-col="student"><span class="perm-yes">✓</span></td></tr>
+              <tr><td>执行自动核查、单环节重算、编辑报告</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-yes">✓</span></td><td class="col-center" data-col="teacher"><span class="perm-yes">✓</span></td><td class="col-center" data-col="student"><span class="perm-no">·</span></td></tr>
+              <tr><td>人工审核</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-yes">✓</span></td><td class="col-center" data-col="teacher"><span class="badge badge-ok">仅教学案件</span></td><td class="col-center" data-col="student"><span class="perm-no">·</span></td></tr>
+              <tr><td>沉淀为教学案例（工作室案件）</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-yes">✓</span></td><td class="col-center" data-col="teacher"><span class="perm-no">·</span></td><td class="col-center" data-col="student"><span class="perm-no">·</span></td></tr>
+              <tr><td>证据库</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-yes">✓</span></td><td class="col-center" data-col="teacher"><span class="perm-no">·</span></td><td class="col-center" data-col="student"><span class="perm-no">·</span></td></tr>
+              <tr><td>历史案例</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-yes">✓</span></td><td class="col-center" data-col="teacher"><span class="perm-yes">✓</span></td><td class="col-center" data-col="student"><span class="perm-yes">✓</span></td></tr>
+              <tr><td>知识库（查看）</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-yes">✓</span></td><td class="col-center" data-col="teacher"><span class="perm-no">·</span></td><td class="col-center" data-col="student"><span class="perm-no">·</span></td></tr>
+              <tr><td>知识库（新增、编辑）</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-no">·</span></td><td class="col-center" data-col="teacher"><span class="perm-no">·</span></td><td class="col-center" data-col="student"><span class="perm-no">·</span></td></tr>
+              <tr><td>删除案件、删除知识条目</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-no">·</span></td><td class="col-center" data-col="member"><span class="perm-no">·</span></td><td class="col-center" data-col="teacher"><span class="perm-no">·</span></td><td class="col-center" data-col="student"><span class="perm-no">·</span></td></tr>
+              <tr><td>数据统计</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-yes">✓</span></td><td class="col-center" data-col="member"><span class="perm-no">·</span></td><td class="col-center" data-col="teacher"><span class="perm-no">·</span></td><td class="col-center" data-col="student"><span class="perm-no">·</span></td></tr>
+              <tr><td>用户管理、批量导入学生、操作日志</td><td class="col-center col-highlight" data-col="chief"><span class="perm-yes">✓</span></td><td class="col-center" data-col="director"><span class="perm-yes">✓</span></td><td class="col-center" data-col="minister"><span class="perm-no">·</span></td><td class="col-center" data-col="member"><span class="perm-no">·</span></td><td class="col-center" data-col="teacher"><span class="perm-no">·</span></td><td class="col-center" data-col="student"><span class="perm-no">·</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:13px; color:var(--muted); margin-top:10px;">
+          提示：学生提交的任务需要由老师执行后续核查环节。总编可以代行任意一级的审核，但案件仍按 ①→②→③→④ 逐级流转，第④级通过才结案。
+        </p>
+      </section>
+
+      <!-- CHAPTER 03: 登录与账号 -->
+      <section id="ch-auth" class="section reveal">
+        <div class="section-head">
+          <div>
+            <span class="chapter-tag">第 03 章 · 登录与账号</span>
+            <h2 class="section-title">账号登录、注册与密码管理</h2>
+            <p class="section-desc">
+              工作室账号使用邮箱登录，教学账号使用 4 至 20 位学号或工号登录。支持学生自助邮箱注册及密码重置。
+            </p>
+          </div>
+        </div>
+
+        <div class="auth-layout">
+          <div class="card">
+            <div class="tab-bar" role="tablist" aria-label="账号操作分类">
+              <button type="button" class="tab-btn is-active" data-auth-tab="login">3.1 登录</button>
+              <button type="button" class="tab-btn" data-auth-tab="register">3.2 学生注册</button>
+              <button type="button" class="tab-btn" data-auth-tab="forgot">3.3 找回密码</button>
+              <button type="button" class="tab-btn" data-auth-tab="change">3.4 修改密码</button>
+              <button type="button" class="tab-btn" data-auth-tab="logout">3.5 退出登录</button>
+            </div>
+
+            <div class="tab-panel is-active" data-auth-panel="login">
+              <ol class="step-list">
+                <li class="step-item"><span class="step-idx">1</span><span>打开平台地址，进入登录页。</span></li>
+                <li class="step-item"><span class="step-idx">2</span><span>「账号 / 学号 / 工号」一栏：工作室账号填邮箱，教学账号填学号或工号。</span></li>
+                <li class="step-item"><span class="step-idx">3</span><span>输入登录密码（不少于 6 位），点右侧眼睛图标可显示密码。</span></li>
+                <li class="step-item"><span class="step-idx">4</span><span>点「登录进入工作台」。</span></li>
+              </ol>
+              <div class="note-box">
+                <strong>会话规则：</strong>「保持登录状态」默认勾选，勾选时关闭浏览器后仍是登录状态；取消勾选则关闭标签页后失效。测试环境登录页底部有「测试人员快捷入口」，点账号仅填入表单，仍需手动点击登录。
+              </div>
+            </div>
+
+            <div class="tab-panel" data-auth-panel="register">
+              <p style="font-size:14px; margin-bottom:12px;">登录页切到「学生注册」标签，按以下规范填写后点「注册并返回登录」：</p>
+              <div class="table-wrap" style="box-shadow:none;">
+                <table>
+                  <thead><tr><th>填写项</th><th>填写要求</th></tr></thead>
+                  <tbody>
+                    <tr><td>学号 / 工号</td><td>4 至 20 位纯数字，且未被注册</td></tr>
+                    <tr><td>姓名</td><td>必填，仅用于展示</td></tr>
+                    <tr><td>注册邮箱</td><td>必填，须是未注册过的邮箱</td></tr>
+                    <tr><td>邮箱验证码</td><td>6 位数字，先点「发送验证码」去邮箱收取</td></tr>
+                    <tr><td>设置密码、确认密码</td><td>不少于 6 位，两次输入一致</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="note-box">
+                验证码 <strong>10 分钟</strong>内有效，<strong>60 秒</strong>内不能重发。注册完成后使用学号和刚设置的密码登录。
+              </div>
+            </div>
+
+            <div class="tab-panel" data-auth-panel="forgot">
+              <p style="font-size:14px; margin-bottom:12px;">登录页切到「忘记密码」，适用于绑定了邮箱的账号：</p>
+              <ol class="step-list">
+                <li class="step-item"><span class="step-idx">1</span><span>填写账号绑定的邮箱（工作室登录邮箱，或学生注册时填写的邮箱）。</span></li>
+                <li class="step-item"><span class="step-idx">2</span><span>点「发送验证码」，填写收到的 6 位验证码。</span></li>
+                <li class="step-item"><span class="step-idx">3</span><span>输入新密码（不少于 6 位）并确认，点「重置密码并返回登录」。</span></li>
+              </ol>
+              <div class="note-box">
+                没有绑定邮箱的教学账号无法自助找回，请联系总编或负责人在「用户管理」中重置密码。
+              </div>
+            </div>
+
+            <div class="tab-panel" data-auth-panel="change">
+              <ol class="step-list">
+                <li class="step-item"><span class="step-idx">1</span><span>点顶栏右上角的用户名，选「修改密码」。</span></li>
+                <li class="step-item"><span class="step-idx">2</span><span>依次填写旧密码、新密码（不少于 6 位，不能与旧密码相同）、确认新密码。</span></li>
+                <li class="step-item"><span class="step-idx">3</span><span>点「确认修改」。修改成功后系统会自动退出，请用新密码重新登录。</span></li>
+              </ol>
+            </div>
+
+            <div class="tab-panel" data-auth-panel="logout">
+              <div class="note-box" style="margin-top:0;">
+                <strong>主动退出与会话失效：</strong>点顶栏右上角的用户名，选「退出登录」。当登录凭证失效时（例如会话过期），系统会自动退回登录页并给出提示，重新登录即可。
+              </div>
+            </div>
+          </div>
+
+          <aside class="card">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+              <h3 style="font-size:17px; font-weight:700;">测试环境种子账号</h3>
+              <span class="badge badge-warn">仅限测试环境</span>
+            </div>
+            <div class="seed-grid">
+              <div class="seed-card">
+                <div class="seed-meta">
+                  <span class="seed-name">张明 · 总编</span>
+                  <span class="seed-cred">zhangming@zhentan.org / Zt@2026Admin</span>
+                </div>
+                <button type="button" class="copy-btn" data-copy="zhangming@zhentan.org">复制账号</button>
+              </div>
+              <div class="seed-card">
+                <div class="seed-meta">
+                  <span class="seed-name">王思思 · 成员</span>
+                  <span class="seed-cred">wangsisi@zhentan.org / Zt@2026Verify</span>
+                </div>
+                <button type="button" class="copy-btn" data-copy="wangsisi@zhentan.org">复制账号</button>
+              </div>
+              <div class="seed-card">
+                <div class="seed-meta">
+                  <span class="seed-name">郭老师 · 老师</span>
+                  <span class="seed-cred">10001 / Zt@2026Teach</span>
+                </div>
+                <button type="button" class="copy-btn" data-copy="10001">复制工号</button>
+              </div>
+              <div class="seed-card">
+                <div class="seed-meta">
+                  <span class="seed-name">林小满 · 学生</span>
+                  <span class="seed-cred">20260001 / Zt@2026Stu</span>
+                </div>
+                <button type="button" class="copy-btn" data-copy="20260001">复制学号</button>
+              </div>
+            </div>
+            <p style="font-size:12.5px; color:var(--muted); margin-top:14px;">
+              安全提示：以上为演示用种子账号，正式环境上线前应关闭测试快捷入口并修改初始密码。
+            </p>
+          </aside>
+        </div>
+      </section>
+
+      <!-- CHAPTER 04: 界面总览 -->
+      <section id="ch-layout" class="section reveal">
+        <div class="section-head">
+          <div>
+            <span class="chapter-tag">第 04 章 · 界面总览</span>
+            <h2 class="section-title">主界面架构与交互分区蓝图</h2>
+            <p class="section-desc">
+              点击下方平台布局模型中的任意交互区域（左侧菜单、顶栏 5 大组件或操作留痕），查看对应的交互规范与未配置能力时的降级表现。
+            </p>
+          </div>
+        </div>
+
+        <div class="blueprint-grid">
+          <div class="shell-diagram" role="region" aria-label="平台界面交互分区图">
+            <button type="button" class="zone-btn zone-sidebar is-active" data-zone="sidebar">
+              <div>
+                <span class="zone-title">左侧菜单</span>
+                <span class="zone-sub">8 项功能切换</span>
+              </div>
+              <span class="mono" style="font-size:11px; opacity:0.8;">移动端 ☰ 抽屉</span>
+            </button>
+
+            <div class="zone-topbar">
+              <button type="button" class="zone-btn" data-zone="search">搜索框</button>
+              <button type="button" class="zone-btn" data-zone="timerange">时间范围</button>
+              <button type="button" class="zone-btn" data-zone="lights">状态灯</button>
+              <button type="button" class="zone-btn" data-zone="bell">通知铃铛</button>
+              <button type="button" class="zone-btn" data-zone="usermenu">用户菜单</button>
+            </div>
+
+            <div class="zone-main">
+              <span style="font-weight:700; font-size:15px;">当前页面内容区</span>
+              <span style="font-size:13px; color:var(--muted); max-width:34ch;">根据角色权限渲染工作台、线索中心、核查任务、案件工作台或知识库等页面。</span>
+            </div>
+
+            <button type="button" class="zone-btn zone-audit" data-zone="audit">
+              <span class="zone-title">操作留痕机制</span>
+              <span class="zone-sub">关键登录、提交、推进、审核、导出、增删改操作全量记入日志（最近 100 条可查）</span>
+            </button>
+          </div>
+
+          <div class="card" id="zoneInspector" aria-live="polite">
+            <span class="badge badge-accent" id="zTag" style="margin-bottom:10px;">导航框架</span>
+            <h3 id="zTitle" style="font-size:21px; font-weight:800; margin-bottom:10px;">左侧菜单</h3>
+            <p id="zBody" style="font-size:14.5px; line-height:1.7;">
+              用于切换平台各功能页面。不同角色看到的菜单数量不同（总编与负责人可见全部 8 个菜单，部长无「用户管理」，成员无「用户管理」「数据统计」，老师与学生仅见「线索中心」「核查任务」「历史案例」）。手机和平板上改为点击左上角 ☰ 打开抽屉菜单。
+            </p>
+            <div class="note-box" id="zExtra">
+              <strong>能力降级提示：</strong>未启用的能力在对应环节会如实标注。例如未配置 LLM 时，价值初筛显示「模板」；未配置联网搜索时，多语种检索显示「联网搜索未启用」且无检索结果。
+            </div>
+            <div class="status-lights-demo" aria-label="状态灯四项能力示例">
+              <span class="light-pill"><span class="dot-ok"></span>Ark LLM</span>
+              <span class="light-pill"><span class="dot-ok"></span>Google 联网搜索</span>
+              <span class="light-pill"><span class="dot-off"></span>反向搜图</span>
+              <span class="light-pill"><span class="dot-off"></span>GitHub 图床</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHAPTER 05: 功能操作说明 -->
+      <section id="ch-modules" class="section reveal">
+        <div class="section-head">
+          <div>
+            <span class="chapter-tag">第 05 章 · 功能操作说明</span>
+            <h2 class="section-title">九大功能模块操作详解</h2>
+            <p class="section-desc">
+              覆盖平台从 5.1 工作台至 5.9 用户管理的完整操作指引。可按模块聚焦阅读，或点击右侧切换「展开全部章节」。
+            </p>
+          </div>
+          <button type="button" class="btn-ghost" id="toggleAllModulesBtn" aria-pressed="false">展开全部模块</button>
+        </div>
+
+        <div class="modules-controls">
+          <div class="module-pills" role="tablist" aria-label="功能模块筛选">
+            <button type="button" class="mod-pill is-active" data-mod="mod-workbench">5.1 工作台</button>
+            <button type="button" class="mod-pill" data-mod="mod-clue">5.2 线索中心</button>
+            <button type="button" class="mod-pill" data-mod="mod-tasks">5.3 核查任务</button>
+            <button type="button" class="mod-pill" data-mod="mod-case">5.4 案件工作台</button>
+            <button type="button" class="mod-pill" data-mod="mod-evidence">5.5 证据库</button>
+            <button type="button" class="mod-pill" data-mod="mod-cases">5.6 历史案例</button>
+            <button type="button" class="mod-pill" data-mod="mod-kb">5.7 知识库</button>
+            <button type="button" class="mod-pill" data-mod="mod-stats">5.8 数据统计</button>
+            <button type="button" class="mod-pill" data-mod="mod-users">5.9 用户管理</button>
+          </div>
+        </div>
+
+        <!-- 5.1 工作台 -->
+        <article id="mod-workbench" class="module-panel">
+          <div class="module-header">
+            <div>
+              <h3>5.1 工作台</h3>
+              <p style="font-size:14px; margin-top:4px;">一屏掌握核查总量、待审案件和各项趋势。</p>
+            </div>
+            <div class="module-meta">
+              <span class="badge">入口：左侧菜单「工作台」</span>
+              <span class="badge badge-accent">适用：工作室体系</span>
+            </div>
+          </div>
+          <div class="table-wrap" style="box-shadow:none;">
+            <table>
+              <thead><tr><th>区块</th><th>展示内容</th><th>可执行操作</th></tr></thead>
+              <tbody>
+                <tr><td><strong>累计线索</strong></td><td>线索总数、较上期增幅、日均新增、近 12 周迷你趋势</td><td><span class="perm-no">只读展示</span></td></tr>
+                <tr><td><strong>四宫格指标</strong></td><td>核查案件、进行中、已结案、结案率，均带「较昨日」变化</td><td><span class="perm-no">只读展示</span></td></tr>
+                <tr><td><strong>待人工审核</strong></td><td>最近 4 条待审案件：提交人、案件编号、剩余时限</td><td>点某行进入案件；「查看全部」跳到核查任务</td></tr>
+                <tr><td><strong>九环节漏斗</strong></td><td>各环节案件数与占比、初筛通过率、进入人工审核的比例</td><td><span class="perm-no">只读展示</span></td></tr>
+                <tr><td><strong>信源可信度</strong></td><td>六维雷达图，以及高、中、低可信信源占比</td><td><span class="perm-no">只读展示</span></td></tr>
+                <tr><td><strong>结论分布</strong></td><td>各结论类型的案件数柱状图</td><td><span class="perm-no">只读展示</span></td></tr>
+                <tr><td><strong>进行中案件</strong></td><td>最近 5 条：编号、标题、进度、优先级、负责人、结论</td><td>点某行进入案件；「查看全部」跳到核查任务</td></tr>
+                <tr><td><strong>图片真伪判定</strong></td><td>真实现场图、疑似 AI 生成、疑似旧图新用的占比</td><td><span class="perm-no">只读展示</span></td></tr>
+                <tr><td><strong>近 12 周趋势</strong></td><td>线索量与结案量折线</td><td><span class="perm-no">只读展示</span></td></tr>
+                <tr><td><strong>24×7 热力图</strong></td><td>一周 7 天 × 24 小时的提交活跃度</td><td>鼠标悬停查看具体时段</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note-box">
+            <strong>操作要点：</strong>
+            <ul>
+              <li>顶栏的时间范围只影响「累计线索」和四宫格指标，下方图表不随它变化。</li>
+              <li>「剩余时限」从案件创建起按 <strong>48 小时</strong> 倒计时，超时显示「已超时」。</li>
+              <li>在顶栏搜索框输入关键词时，「待人工审核」和「进行中案件」两个列表会同步过滤。</li>
+              <li>某块数据加载失败时页面顶部出现提示条，点「重新加载」。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 5.2 线索中心 -->
+        <article id="mod-clue" class="module-panel is-hidden">
+          <div class="module-header">
+            <div>
+              <h3>5.2 线索中心（新建线索）</h3>
+              <p style="font-size:14px; margin-top:4px;">提交一条待核查信息。系统会自动创建核查案件，并完成环节 2 价值初筛。</p>
+            </div>
+            <div class="module-meta">
+              <span class="badge">入口：左侧菜单「线索中心」</span>
+              <span class="badge badge-ok">适用：所有角色</span>
+            </div>
+          </div>
+          <ol class="step-list">
+            <li class="step-item"><span class="step-idx">1</span><span>填写「线索标题」。</span></li>
+            <li class="step-item"><span class="step-idx">2</span><span>核查类型保持「文本核查」。</span></li>
+            <li class="step-item"><span class="step-idx">3</span><span>在「原文内容」粘贴外文原文或转写文本。</span></li>
+            <li class="step-item"><span class="step-idx">4</span><span>（可选）中文翻译：点「调用 LLM 翻译成中文」自动填充，也可以手工填写。</span></li>
+            <li class="step-item"><span class="step-idx">5</span><span>（可选）填写来源平台、来源账号、发布时间、原始链接、图片公开链接。</span></li>
+            <li class="step-item"><span class="step-idx">6</span><span>选择「建议优先级」：高、中、低。</span></li>
+            <li class="step-item"><span class="step-idx">7</span><span>工作室账号在「指派核查员」中选择负责人（下拉框显示每人当前在办数量，默认选中在办最少的成员）；教学账号自动指派给本人。</span></li>
+            <li class="step-item"><span class="step-idx">8</span><span>（可选）在「关联案件」中选择一个最近的案件进行关联。</span></li>
+            <li class="step-item"><span class="step-idx">9</span><span>对照「提交前自检」，确认无误后点「提交线索，创建核查任务」，提交成功后跳转到新案件的案件工作台。</span></li>
+          </ol>
+          <div class="note-box">
+            <strong>注意事项：</strong>
+            <ul>
+              <li>图片、视频、音频的上传与识别尚未接入。图片类线索请把文字说明填入原文内容；视频、音频请先转写成文字再提交。</li>
+              <li>「图片公开链接」只保存链接，不会自动识图；提交后原文不可修改。</li>
+              <li>点「存为草稿」会把已填内容暂存在当前浏览器（按账号区分），下次进入自动恢复，提交成功后草稿自动清除。</li>
+              <li>页面下方的「最近提交的线索」可供对照，避免重复提交。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 5.3 核查任务 -->
+        <article id="mod-tasks" class="module-panel is-hidden">
+          <div class="module-header">
+            <div>
+              <h3>5.3 核查任务</h3>
+              <p style="font-size:14px; margin-top:4px;">查看和管理本人可见范围内的全部案件（每页 12 条）。</p>
+            </div>
+            <div class="module-meta">
+              <span class="badge">入口：左侧菜单「核查任务」</span>
+              <span class="badge badge-ok">适用：所有角色</span>
+            </div>
+          </div>
+          <div class="split-2">
+            <div class="table-wrap" style="box-shadow:none;">
+              <table>
+                <thead><tr><th>列表字段</th><th>说明</th></tr></thead>
+                <tbody>
+                  <tr><td>案件编号</td><td>形如 <span class="mono">FC-2026-0017</span></td></tr>
+                  <tr><td>标题</td><td>教学体系的案件带「教学」标签</td></tr>
+                  <tr><td>环节进度</td><td>已完成环节数，如 <span class="mono">5/9</span></td></tr>
+                  <tr><td>优先级</td><td>高、中、低</td></tr>
+                  <tr><td>负责人</td><td>案件指派的核查员</td></tr>
+                  <tr><td>结论</td><td>案件当前结论</td></tr>
+                  <tr><td>状态</td><td>进行中、报告生成、已结案</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="table-wrap" style="box-shadow:none;">
+              <table>
+                <thead><tr><th>操作</th><th>操作方法</th><th>所需角色</th></tr></thead>
+                <tbody>
+                  <tr><td>筛选</td><td>点「全部」「进行中」「已结案」「优先级: 高」</td><td>所有角色</td></tr>
+                  <tr><td>搜索</td><td>输入编号、标题、负责人或结论，自动或回车查询</td><td>所有角色</td></tr>
+                  <tr><td>打开案件</td><td>点某一行或「查看」</td><td>所有角色</td></tr>
+                  <tr><td>沉淀教学案例</td><td>已结案的行点「沉淀」，确认</td><td>工作室角色</td></tr>
+                  <tr><td>删除案件</td><td>未结案的行点「删除」，确认</td><td>总编、负责人</td></tr>
+                  <tr><td>批量删除</td><td>勾选多行后点「批量删除 (N)」，确认</td><td>总编、负责人</td></tr>
+                  <tr><td>新建线索</td><td>点「新建线索」，跳到线索中心</td><td>所有角色</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="note-box">
+            <strong>操作要点：</strong>每页 12 条，可翻页；切换筛选、翻页或修改搜索词后，已勾选的行会被清空。「案件总数」是当前筛选条件下的总数，「进行中」「已结案」两张卡是当前页的数量。删除后案件不再显示，系统目前没有恢复入口，请谨慎操作。
+          </div>
+        </article>
+
+        <!-- 5.4 案件工作台 -->
+        <article id="mod-case" class="module-panel is-hidden">
+          <div class="module-header">
+            <div>
+              <h3>5.4 案件工作台</h3>
+              <p style="font-size:14px; margin-top:4px;">执行核查、查看各环节结果、编辑报告、人工审核、导出和归档的核心操作台。</p>
+            </div>
+            <div class="module-meta">
+              <span class="badge">入口：点击任意案件编号或「查看」</span>
+              <span class="badge badge-accent">左栏 环节 2 至 8 · 右栏 信源评级与环节 9 审核</span>
+            </div>
+          </div>
+          <div class="note-box" style="margin-top:0; margin-bottom:16px;">
+            <strong>页面结构：</strong>顶部操作栏（返回列表、一键自动核查、导出 PDF/Word、沉淀为教学案例、删除）与案件头部（单环节重算按钮、9 环节进度指示、流水日志）。点「返回列表」回到进入前页面；直接通过链接打开时默认回到核查任务。
+          </div>
+
+          <div class="subtab-bar" role="tablist" aria-label="案件工作台子操作">
+            <button type="button" class="subtab-btn is-active" data-casetab="ab">A–B 自动核查与重算</button>
+            <button type="button" class="subtab-btn" data-casetab="c">C 各环节结果清单</button>
+            <button type="button" class="subtab-btn" data-casetab="d">D 编辑报告</button>
+            <button type="button" class="subtab-btn" data-casetab="ef">E–F 人工审核与驳回重提</button>
+            <button type="button" class="subtab-btn" data-casetab="ghi">G–I 导出、沉淀与删除</button>
+          </div>
+
+          <div class="subtab-panel is-active" data-casepanel="ab">
+            <div class="split-2">
+              <div class="mini-card">
+                <h4>A. 一键自动核查（环节 2 至 8）</h4>
+                <ol class="step-list" style="margin-top:10px;">
+                  <li class="step-item"><span class="step-idx">1</span><span>点顶部「一键自动核查 (环节 2-8)」。</span></li>
+                  <li class="step-item"><span class="step-idx">2</span><span>系统从当前进度的下一环节开始，依次执行到环节 8，期间头部显示「正在执行: 环节 N」。</span></li>
+                  <li class="step-item"><span class="step-idx">3</span><span>完成后提示「自动核查完成！已生成报告，等待环节 9 人工审核终审」。任一环节失败会立即停止并提示失败环节。</span></li>
+                </ol>
+              </div>
+              <div class="mini-card">
+                <h4>B. 单环节重算</h4>
+                <p style="font-size:14px; margin-bottom:10px;">在案件头部点对应的按钮：<span class="mono">2.初筛</span>、<span class="mono">3.拆解</span>、<span class="mono">4.检索</span>、<span class="mono">5.出处</span>、<span class="mono">6.交叉</span>、<span class="mono">7.信源</span>、<span class="mono">8.报告</span>。</p>
+                <div class="note-box">
+                  只能重算已完成的环节或下一个环节。后面的环节显示为灰色，提示「请先完成前置环节」。
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="subtab-panel" data-casepanel="c">
+            <div class="table-wrap" style="box-shadow:none;">
+              <table>
+                <thead><tr><th>环节</th><th>查看内容</th></tr></thead>
+                <tbody>
+                  <tr><td>待核查原始材料</td><td>原文、中文对照翻译（可一键复制）、原文链接、线索图片</td></tr>
+                  <tr><td>2 价值初筛</td><td>得分（满分 100）、是否通过、评定方式（LLM 或模板）、关注领域、命中关键词、初筛理由；图片线索还有画面场景与可疑特征点</td></tr>
+                  <tr><td>3 主张拆解</td><td>每条主张的类型（指控表述或事实主张）与自动抽取的要素</td></tr>
+                  <tr><td>4 多语种检索</td><td>检索关键词、各条检索结果（可打开原文）</td></tr>
+                  <tr><td>5 出处追踪</td><td>匹配到的原始出处、站点与最早发布日期</td></tr>
+                  <tr><td>6 交叉验证</td><td>证据矩阵：信源机构、证据标题、信源类型、关系、可信度、摘要</td></tr>
+                  <tr><td>7 信源评级</td><td>每个信源的 A / B / C 等级与六维评分</td></tr>
+                  <tr><td>8 核查报告</td><td>结论、置信度、核查综述、判定依据、证据缺失项、建议人工复核事项</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p style="font-size:13px; color:var(--muted); margin-top:10px;">点案件头部的「流水日志 (N 条)」可展开查看各环节的执行记录和审核流转记录。</p>
+          </div>
+
+          <div class="subtab-panel" data-casepanel="d">
+            <div class="mini-card">
+              <h4>D. 编辑报告的限制与字数上限</h4>
+              <p style="font-size:14px; margin-bottom:10px;">「环节 8 · 智能事实核查报告」卡片右上角的「编辑报告」仅在这两种情况下可用：</p>
+              <ul style="padding-left:18px; font-size:14px; color:var(--ink-2); margin-bottom:12px;">
+                <li>报告刚生成，还没有任何审核记录。</li>
+                <li>报告被审核人驳回，处于「报告修改中」。</li>
+              </ul>
+              <p style="font-size:14px;">可修改项：结论、置信度、核查综述（最多 <strong>3000 字</strong>）、判定依据（最多 <strong>2000 字</strong>）。改完点「保存修改」，有未保存修改时离开页面会弹出确认。报告一旦进入审核流程，不能再直接编辑，须先由审核人「退回重做」。</p>
+            </div>
+          </div>
+
+          <div class="subtab-panel" data-casepanel="ef">
+            <div class="split-2">
+              <div class="mini-card">
+                <h4>E. 人工审核（前提与步骤）</h4>
+                <p style="font-size:13.5px; color:var(--muted); margin-bottom:10px;">前提：已生成报告；当前账号审核级别与待审级别一致（总编可越级代审）；案件不处于「报告修改中」。</p>
+                <ol class="step-list">
+                  <li class="step-item"><span class="step-idx">1</span><span>在右栏「环节 9 · 人工审核」查看当前待审级别。</span></li>
+                  <li class="step-item"><span class="step-idx">2</span><span>选择审核决定：审核通过(流转下一级) / 终审通过并结案、修正结论后通过（可选改结论或置信度）、退回重做（退回环节 8）。</span></li>
+                  <li class="step-item"><span class="step-idx">3</span><span>勾选「核查工作规范勾选项」（至少勾一项，默认全选），并填写必填的「审核意见」，点提交。</span></li>
+                </ol>
+              </div>
+              <div class="mini-card">
+                <h4>F. 被驳回后修改并重新提交</h4>
+                <ol class="step-list" style="margin-top:10px;">
+                  <li class="step-item"><span class="step-idx">1</span><span>案件被「退回重做」后，状态变为「报告修改中」，环节 8 顶部显示驳回人和驳回意见。</span></li>
+                  <li class="step-item"><span class="step-idx">2</span><span>点「编辑报告」修改并「保存修改」，此时也可重算环节。</span></li>
+                  <li class="step-item"><span class="step-idx">3</span><span>退出编辑状态后点「修改完成,重新提交人工审核」。工作室案件从 ① 成员级重审，教学案件重新终审。修改期间审核人不可审核。</span></li>
+                </ol>
+              </div>
+            </div>
+          </div>
+
+          <div class="subtab-panel" data-casepanel="ghi">
+            <div class="split-2">
+              <div class="mini-card">
+                <h4>G. 导出报告</h4>
+                <p style="font-size:14px;">报告生成后点顶部「导出 PDF」或「导出 Word」，自动下载为 <span class="mono">案件编号-核查报告.pdf</span> 或 <span class="mono">.docx</span>。导出内容为报告正文，不含水印、落款和签字位。</p>
+              </div>
+              <div class="mini-card">
+                <h4>H. 沉淀教学案例 · I. 删除案件</h4>
+                <p style="font-size:14px; margin-bottom:8px;"><strong>沉淀：</strong>已结案的工作室案件点顶部「沉淀为教学案例」并确认，以「案例: 标题」进入知识库「典型案例」分类，每案限沉淀一次。</p>
+                <p style="font-size:14px;"><strong>删除：</strong>仅总编、负责人可点顶部「删除」并确认，删除后不可恢复。</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 5.5 证据库 -->
+        <article id="mod-evidence" class="module-panel is-hidden">
+          <div class="module-header">
+            <div>
+              <h3>5.5 证据库</h3>
+              <p style="font-size:14px; margin-top:4px;">集中查看全部案件的证据条目、关系构成与信源分布。</p>
+            </div>
+            <div class="module-meta">
+              <span class="badge">入口：左侧菜单「证据库」</span>
+              <span class="badge badge-accent">适用：工作室体系</span>
+            </div>
+          </div>
+          <div class="split-2">
+            <div class="mini-card">
+              <h4>指标卡与筛选维度</h4>
+              <ul style="padding-left:18px; font-size:14px; color:var(--ink-2); display:flex; flex-direction:column; gap:6px;">
+                <li><strong>指标卡：</strong>证据条目、支持、反驳、背景、待确认的数量与占比。</li>
+                <li><strong>关系筛选：</strong>支持、反驳、背景、待确认。</li>
+                <li><strong>信源类型筛选：</strong>中方官方、中方媒体、国际媒体、外媒官方喉舌、事实核查机构、国际组织。</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>列表、导出与辅助卡片</h4>
+              <ul style="padding-left:18px; font-size:14px; color:var(--ink-2); display:flex; flex-direction:column; gap:6px;">
+                <li><strong>列表与导出：</strong>点案件编号进入对应案件；条目多时点「加载更多」；点「导出证据表」导出当前筛选结果为 CSV。</li>
+                <li><strong>辅助卡片：</strong>争议证据对比、证据链构成、信源等级分布、信源类型分布。</li>
+                <li><strong>显示上限：</strong>超过 500 条时仅显示前 500 条，顶部有提示，统计汇总仍按全量计算。</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+
+        <!-- 5.6 历史案例 -->
+        <article id="mod-cases" class="module-panel is-hidden">
+          <div class="module-header">
+            <div>
+              <h3>5.6 历史案例</h3>
+              <p style="font-size:14px; margin-top:4px;">复盘与查阅所有已结案的核查案例。</p>
+            </div>
+            <div class="module-meta">
+              <span class="badge">入口：左侧菜单「历史案例」</span>
+              <span class="badge badge-ok">适用：所有角色</span>
+            </div>
+          </div>
+          <div class="split-2">
+            <div class="mini-card">
+              <h4>顶部指标卡与案例卡片</h4>
+              <p style="font-size:14px;">指标卡展示：已结案数、已沉淀数与沉淀率、平均结案时长、误导和虚假类占比。案例卡片可点「查看报告」进入案件工作台；未沉淀的工作室案件可点「沉淀」。</p>
+            </div>
+            <div class="mini-card">
+              <h4>右侧图表</h4>
+              <p style="font-size:14px;">展示「结论分布」和「结案时间线」，帮助研判历史核查案件的整体态势与节奏。</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- 5.7 知识库 -->
+        <article id="mod-kb" class="module-panel is-hidden">
+          <div class="module-header">
+            <div>
+              <h3>5.7 知识库</h3>
+              <p style="font-size:14px; margin-top:4px;">维护核查规范、核查方法、信源分级、典型案例四类条目。</p>
+            </div>
+            <div class="module-meta">
+              <span class="badge">入口：左侧菜单「知识库」</span>
+              <span class="badge badge-accent">适用：工作室体系</span>
+            </div>
+          </div>
+          <div class="table-wrap" style="box-shadow:none;">
+            <table>
+              <thead><tr><th>操作</th><th>方法</th><th>所需角色</th></tr></thead>
+              <tbody>
+                <tr><td>浏览</td><td>点左侧分类，或在搜索框中按标题、内容、分类搜索</td><td>工作室角色</td></tr>
+                <tr><td>查看详情</td><td>点条目或「详情」</td><td>工作室角色</td></tr>
+                <tr><td>新建条目</td><td>点「新建条目」，填标题（必填）、分类、内容、关键规则（每行一条），保存</td><td>总编、负责人、部长</td></tr>
+                <tr><td>编辑</td><td>点「编辑」，修改后保存</td><td>总编、负责人、部长</td></tr>
+                <tr><td>删除</td><td>在详情弹窗点「删除」，确认</td><td>总编、负责人</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note-box">条目超过 200 条时只显示前 200 条，可用搜索和分类缩小范围。</div>
+        </article>
+
+        <!-- 5.8 数据统计 -->
+        <article id="mod-stats" class="module-panel is-hidden">
+          <div class="module-header">
+            <div>
+              <h3>5.8 数据统计</h3>
+              <p style="font-size:14px; margin-top:4px;">只读查看全工作室的核查概况，无需操作。</p>
+            </div>
+            <div class="module-meta">
+              <span class="badge">入口：左侧菜单「数据统计」</span>
+              <span class="badge badge-accent">适用：总编、负责人、部长</span>
+            </div>
+          </div>
+          <p style="font-size:14.5px;">统计面板包含：案件总数、进行中、已结案、结案率（目标 60%）、结论分布、环节流转、近 12 周案件量与结案量、成员产出、核查类型构成、线索来源平台。</p>
+        </article>
+
+        <!-- 5.9 用户管理 -->
+        <article id="mod-users" class="module-panel is-hidden">
+          <div class="module-header">
+            <div>
+              <h3>5.9 用户管理</h3>
+              <p style="font-size:14px; margin-top:4px;">管理工作室与教学两套体系账号、批量导入学生与查看操作日志。</p>
+            </div>
+            <div class="module-meta">
+              <span class="badge">入口：左侧菜单「用户管理」</span>
+              <span class="badge badge-accent">适用：总编、负责人</span>
+            </div>
+          </div>
+          <div class="split-2">
+            <div class="mini-card">
+              <h4>新增用户与批量导入学生</h4>
+              <p style="font-size:13.5px; margin-bottom:8px;"><strong>新增用户：</strong>选择角色体系与角色，工作室填登录邮箱，教学填 4 至 20 位纯数字工号，初始密码留空则随机生成。<strong>账号和初始密码只显示一次</strong>，请当场记下。只有总编能创建总编账号。</p>
+              <p style="font-size:13.5px;"><strong>批量导入学生：</strong>每行一条，格式「学号 姓名」或「学号,姓名」，导入结果中的初始密码<strong>只显示一次</strong>，请立即点「导出 CSV」保存分发。</p>
+            </div>
+            <div class="mini-card">
+              <h4>行内操作与其他面板</h4>
+              <p style="font-size:13.5px; margin-bottom:8px;">行内支持编辑、停用/启用、重置密码（8 位随机密码只显示一次）、删除（从花名册移除并停用账号）。任何人都不能修改自己的角色、停用/删除自己或给自己重置密码。</p>
+              <p style="font-size:13.5px;">支持按体系筛选、「导出成员表」CSV、「查看操作日志」（最近 100 条），右侧「任务负载」显示在办最多的 5 名成员（单人上限 4 件）。</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- CHAPTER 06: 常见问题与初筛方式对比 -->
+      <section id="ch-faq" class="section reveal">
+        <div class="section-head">
+          <div>
+            <span class="chapter-tag">第 06 章 · 常见问题</span>
+            <h2 class="section-title">报错排查与价值初筛评定方式</h2>
+            <p class="section-desc">
+              收录系统运行中 15 类常见提示的处理方法，并对照说明大模型初筛与无模型模板初筛的评分规则。
+            </p>
+          </div>
+        </div>
+
+        <div class="faq-toolbar">
+          <div class="search-input-wrap">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" id="faqSearch" class="search-input" placeholder="输入报错提示或关键词过滤（如：LLM、驳回、PDF）" aria-label="过滤常见问题" />
+          </div>
+          <span style="font-size:13px; color:var(--muted);" id="faqCount">显示全部 15 条</span>
+        </div>
+
+        <div class="faq-layout">
+          <div class="faq-list" id="faqList">
+            <div class="faq-item is-open"><button type="button" class="faq-trigger"><span>网络连接错误,无法连接核查服务</span><span class="faq-chevron">+</span></button><div class="faq-body">后端服务未启动或网络不通，请联系管理员。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>登录状态已失效</span><span class="faq-chevron">+</span></button><div class="faq-body">会话过期，重新登录即可。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>没有权限执行该操作(需要「…」权限)</span><span class="faq-chevron">+</span></button><div class="faq-body">当前角色没有该权限，请联系总编或负责人。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>登录失败</span><span class="faq-chevron">+</span></button><div class="faq-body">检查账号、密码是否正确；账号被停用时请联系管理员。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>媒体文件上传尚未接入</span><span class="faq-chevron">+</span></button><div class="faq-body">改用文本核查，提交文字、转写文本或原始链接。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>翻译不可用(LLM 未配置或调用失败)</span><span class="faq-chevron">+</span></button><div class="faq-body">LLM 未启用，可手工填写中文翻译。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>价值初筛未通过,自动核查已停止</span><span class="faq-chevron">+</span></button><div class="faq-body">系统判定该线索不需要进入深度核查，后续环节不会执行。可点「2.初筛」重算，或调整线索内容后重新提交。LLM 未启用时初筛只按关键词打分（见右侧规则）。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>请先完成前置环节</span><span class="faq-chevron">+</span></button><div class="faq-body">该环节还不能执行，按顺序先完成前面的环节。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>报告已进入审核流程,编辑需先由审核人驳回</span><span class="faq-chevron">+</span></button><div class="faq-body">报告正在审核，由当前审核人「退回重做」后再修改。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>自动核查环节已完成,请进入人工审核</span><span class="faq-chevron">+</span></button><div class="faq-body">环节 2 至 8 已全部执行，请到「环节 9 · 人工审核」提交意见。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>案件审核状态刚被其他审核人处理,请刷新后重试</span><span class="faq-chevron">+</span></button><div class="faq-body">该级审核已被他人完成，刷新页面查看最新状态。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>该案例已沉淀过</span><span class="faq-chevron">+</span></button><div class="faq-body">每个案件只能沉淀一次。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>初始密码关闭后找不回</span><span class="faq-chevron">+</span></button><div class="faq-body">由管理员在用户管理中「重置密码」重新获取。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>页面一直显示「加载中」或提示加载失败</span><span class="faq-chevron">+</span></button><div class="faq-body">点提示条中的「重新加载」；仍失败请确认后端服务状态。</div></div>
+            <div class="faq-item"><button type="button" class="faq-trigger"><span>导出的 PDF 中文显示异常</span><span class="faq-chevron">+</span></button><div class="faq-body">服务端字体配置问题，请联系管理员。</div></div>
+          </div>
+
+          <aside class="card">
+            <h3 style="font-size:18px; font-weight:700; margin-bottom:12px;">价值初筛的两种评定方式</h3>
+            <div class="table-wrap" style="box-shadow:none; margin-bottom:14px;">
+              <table>
+                <thead><tr><th>评定方式</th><th>出现条件</th><th>通过规则</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td><span class="badge badge-ok">LLM</span></td>
+                    <td>已配置大模型</td>
+                    <td>由模型判断是否通过，并给出 0 至 100 分</td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge badge-warn">模板</span></td>
+                    <td>未配置大模型，或调用失败</td>
+                    <td>标题或原文命中「中国」「涉华」「China」任一关键词得 <strong>70 分</strong>通过；否则 <strong>55 分</strong>不通过</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="note-box" style="margin-top:0;">
+              <strong>使用建议：</strong>模板方式只作分流参考。外文线索如果不含上述三个关键词，会初筛不通过而无法继续，建议配置大模型后再批量提交外文线索。
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- CHAPTER 07: 名词说明 -->
+      <section id="ch-glossary" class="section reveal">
+        <div class="section-head">
+          <div>
+            <span class="chapter-tag">第 07 章 · 名词说明</span>
+            <h2 class="section-title">平台核心术语与状态体系</h2>
+            <p class="section-desc">
+              规范案件流转、结论定性、信源评估与审核级次中的统一标准用语。
+            </p>
+          </div>
+        </div>
+
+        <div class="glossary-grid">
+          <div class="glossary-card">
+            <div class="glossary-term"><span>案件编号</span><span class="mono badge">FC-2026-0017</span></div>
+            <p style="font-size:14px;">按年递增。前缀 FC 为中性占位，可由系统配置。</p>
+          </div>
+          <div class="glossary-card">
+            <div class="glossary-term"><span>线索编号</span><span class="mono badge">CLUE-20261202-001</span></div>
+            <p style="font-size:14px;">按日递增的待核查线索唯一标识。</p>
+          </div>
+          <div class="glossary-card">
+            <div class="glossary-term"><span>案件状态</span><span class="badge">4 种生命周期</span></div>
+            <p style="font-size:14px;">进行中；报告生成（环节 8 及以后，待审或审核中）；报告修改中（被驳回）；已结案。</p>
+          </div>
+          <div class="glossary-card is-wide">
+            <div class="glossary-term"><span>核查结论（10 类定性）</span><span class="badge badge-accent">人工终审定论</span></div>
+            <div class="verdict-cloud">
+              <span class="verdict-chip">真实</span>
+              <span class="verdict-chip">基本真实</span>
+              <span class="verdict-chip">缺乏语境</span>
+              <span class="verdict-chip">误导</span>
+              <span class="verdict-chip">基本错误</span>
+              <span class="verdict-chip">虚假</span>
+              <span class="verdict-chip">尚待核实</span>
+              <span class="verdict-chip">无法核查</span>
+              <span class="verdict-chip">疑似AI生成</span>
+              <span class="verdict-chip">无法判断</span>
+            </div>
+          </div>
+          <div class="glossary-card">
+            <div class="glossary-term"><span>置信度与证据可信度</span><span class="badge">4 级刻度</span></div>
+            <p style="font-size:14px;">均分为「高、较高、中、低」四个等级，分别衡量报告结论可信把握度与单条证据可靠性。</p>
+          </div>
+          <div class="glossary-card">
+            <div class="glossary-term"><span>证据关系</span><span class="badge">4 类关联</span></div>
+            <p style="font-size:14px;">支持、反驳、背景、待确认，用于交叉验证矩阵与证据库筛选。</p>
+          </div>
+          <div class="glossary-card">
+            <div class="glossary-term"><span>信源等级与审核级别</span><span class="badge">A / B / C · ① 至 ④</span></div>
+            <p style="font-size:14px;">信源等级分为 A、B、C 三级；工作室案件人工审核分四级：①成员、②部长、③负责人、④总编。</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span class="mono">真探 · 海外涉华信息智能核查平台操作手册 · 基于操作手册.md 生成 (2026-12-02)</span>
+        <div style="display:flex; gap:16px; align-items:center;">
+          <a href="#top" style="color:var(--ink); text-decoration:none; font-weight:600;">回到顶部 ↑</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Global Search Modal -->
+  <div class="modal-backdrop" id="searchModal" role="dialog" aria-modal="true" aria-labelledby="modalSearchInput">
+    <div class="modal-box">
+      <div class="modal-search-head">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="modalSearchInput" class="modal-search-input" placeholder="搜索手册章节、功能模块、报错提示或术语..." />
+        <button type="button" class="btn-ghost" id="closeSearchBtn" style="height:30px; padding:0 9px;">Esc</button>
+      </div>
+      <div class="modal-results" id="modalResults"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      /* ----------------------------------------------------------------------
+         1. IntersectionObserver Scroll-Reveal & Active Nav Highlight
+         ---------------------------------------------------------------------- */
+      const reveals = document.querySelectorAll('.reveal');
+      if (RM || !('IntersectionObserver' in window)) {
+        reveals.forEach((el) => el.classList.add('is-visible'));
+      } else {
+        const revealObs = new IntersectionObserver((entries, obs) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              obs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+        reveals.forEach((el) => revealObs.observe(el));
+      }
+
+      const navLinks = Array.from(document.querySelectorAll('.nav-link'));
+      const sections = navLinks.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+      if ('IntersectionObserver' in window) {
+        const navObs = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const id = '#' + entry.target.id;
+              navLinks.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === id));
+            }
+          });
+        }, { rootMargin: '-25% 0px -65% 0px' });
+        sections.forEach((s) => navObs.observe(s));
+      }
+
+      /* ----------------------------------------------------------------------
+         2. 9-Stage Pipeline Inspector
+         ---------------------------------------------------------------------- */
+      const stages = {
+        1: {
+          code: 'STAGE 01 / 09',
+          title: '线索接收',
+          mode: '线索中心发起',
+          desc: '提交待核查的信息。在「线索中心」填写标题、外文原文或转写文本，系统自动创建核查案件，并随即执行环节 2 价值初筛。',
+          trigger: '所有角色均可提交；提交后原文不可修改，可先「存为草稿」暂存本地。',
+          output: '生成案件编号（如 FC-2026-0017）与线索编号，并跳转到案件工作台。'
+        },
+        2: {
+          code: 'STAGE 02 / 09',
+          title: '价值初筛',
+          mode: '自动触发 · 可重算',
+          desc: '系统自动判断线索是否值得进入深度核查（是否涉华、有无可查证的主张、来源能否追溯），并给出 0 至 100 分评分。',
+          trigger: '提交线索后自动执行；未通过时自动核查停止，可点「2.初筛」重算。',
+          output: '得分、是否通过、评定方式（LLM 或模板）、关注领域、命中关键词与初筛理由。'
+        },
+        3: {
+          code: 'STAGE 03 / 09',
+          title: '主张拆解',
+          mode: '自动核查 · 可重算',
+          desc: '从原始材料中拆出可核查的断言，明确区分事实层主张与指控层表述。',
+          trigger: '通过价值初筛后由一键自动核查推进，或点击「3.拆解」单独重算。',
+          output: '每条主张的类型（指控表述或事实主张）与自动抽取的关键要素。'
+        },
+        4: {
+          code: 'STAGE 04 / 09',
+          title: '多语种检索',
+          mode: '自动核查 · 需联网能力',
+          desc: '使用中英文关键词分别展开检索，系统严格过滤转载内容，转载不计为独立证据。',
+          trigger: '前置环节完成后执行；若未配置联网搜索，此环节显示「联网搜索未启用」。',
+          output: '检索关键词列表与各条检索结果（支持直接打开原文链接核对）。'
+        },
+        5: {
+          code: 'STAGE 05 / 09',
+          title: '出处追踪',
+          mode: '自动核查 · 可重算',
+          desc: '顺藤摸瓜定位信息的原始出处、首发站点与最早发布时间，辨识信息源头。',
+          trigger: '多语种检索完成后自动推进，或点击头部「5.出处」按钮重算。',
+          output: '匹配到的原始出处、站点域名与最早发布日期。'
+        },
+        6: {
+          code: 'STAGE 06 / 09',
+          title: '交叉验证',
+          mode: '自动核查 · 可重算',
+          desc: '组织多方独立信源进行互证，并主动检索反驳证据，防止单边信源偏差。',
+          trigger: '出处追踪完成后自动推进，或点击「6.交叉」按钮重算。',
+          output: '证据矩阵：信源机构、证据标题、信源类型、关系（支持/反驳/背景/待确认）、可信度与摘要。'
+        },
+        7: {
+          code: 'STAGE 07 / 09',
+          title: '信源评价',
+          mode: '自动核查 · 六维评分',
+          desc: '从六个维度对证据信源进行量化评估，给出客观的信源等级参考。',
+          trigger: '交叉验证完成后自动推进，或点击「7.信源」单独重算。',
+          output: '每个信源的 A / B / C 等级与右侧栏六维评分明细。'
+        },
+        8: {
+          code: 'STAGE 08 / 09',
+          title: '报告生成',
+          mode: '自动生成 · 审前可编辑',
+          desc: '汇总前序环节结果生成核查报告。报告刚生成且无审核记录，或被驳回处于「报告修改中」时支持手动编辑。',
+          trigger: '环节 7 完成后自动生成，生成后即自动进入待人工审核状态。',
+          output: '结论（10 类之一）、置信度、核查综述（≤3000 字）、判定依据（≤2000 字）、证据缺失项与人工复核建议。'
+        },
+        9: {
+          code: 'STAGE 09 / 09',
+          title: '人工审核',
+          mode: '人工定论 · 逐级流转',
+          desc: 'AI 不直接判定真假，最终由审核人逐级把关定论。支持审核通过、修正结论后通过、退回重做三种决定。',
+          trigger: '当前账号审核级别与案件待审级别一致（总编可越级代审），且不处于「报告修改中」。',
+          output: '工作室案件 ①→②→③→④ 逐级通过后结案；教学案件由老师单级终审结案，可导出报告或沉淀案例。'
+        }
+      };
+
+      const stageBtns = document.querySelectorAll('.stage-btn');
+      stageBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.stage;
+          const s = stages[id];
+          if (!s) return;
+          stageBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          document.getElementById('stCode').textContent = s.code;
+          document.getElementById('stTitle').textContent = s.title;
+          document.getElementById('stMode').textContent = s.mode;
+          document.getElementById('stDesc').textContent = s.desc;
+          document.getElementById('stTrigger').textContent = s.trigger;
+          document.getElementById('stOutput').textContent = s.output;
+        });
+      });
+
+      /* ----------------------------------------------------------------------
+         3. Role Perspective Simulator
+         ---------------------------------------------------------------------- */
+      const allMenus = ['工作台', '线索中心', '核查任务', '证据库', '历史案例', '知识库', '数据统计', '用户管理'];
+      const roles = {
+        chief: {
+          desc: '最高权限，可查看两套体系的全部数据，可越级代审，唯一可创建总编账号的角色',
+          def: '工作台',
+          scope: '工作室体系 + 教学体系全部案件',
+          menus: ['工作台', '线索中心', '核查任务', '证据库', '历史案例', '知识库', '数据统计', '用户管理']
+        },
+        director: {
+          desc: '工作室全部功能（「仅总编可操作」的创建/管理总编账号除外）',
+          def: '工作台',
+          scope: '工作室体系全部案件',
+          menus: ['工作台', '线索中心', '核查任务', '证据库', '历史案例', '知识库', '数据统计', '用户管理']
+        },
+        minister: {
+          desc: '可审核（第②级）、可查看统计、可新增和编辑知识库；无用户管理与删除权限',
+          def: '工作台',
+          scope: '工作室体系全部案件',
+          menus: ['工作台', '线索中心', '核查任务', '证据库', '历史案例', '知识库', '数据统计']
+        },
+        member: {
+          desc: '执行核查、参与一级审核（第①级）、查看证据与知识库；无数据统计与用户管理',
+          def: '工作台',
+          scope: '工作室体系案件',
+          menus: ['工作台', '线索中心', '核查任务', '证据库', '历史案例', '知识库']
+        },
+        teacher: {
+          desc: '新建任务、执行核查、教学案件单级终审，可见全部教学任务',
+          def: '核查任务',
+          scope: '全部教学体系案件',
+          menus: ['线索中心', '核查任务', '历史案例']
+        },
+        student: {
+          desc: '新建任务，查看本人任务与已核查历史案例（后续核查环节由老师执行）',
+          def: '核查任务',
+          scope: '仅限本人新建的教学案件',
+          menus: ['线索中心', '核查任务', '历史案例']
+        }
+      };
+
+      function renderRole(key) {
+        const r = roles[key];
+        if (!r) return;
+        document.getElementById('rDesc').textContent = r.desc;
+        document.getElementById('rDefault').textContent = r.def;
+        document.getElementById('rScope').textContent = r.scope;
+        const menuBox = document.getElementById('rMenus');
+        menuBox.innerHTML = allMenus.map((m) => {
+          const visible = r.menus.includes(m);
+          return `<span class="menu-chip ${visible ? '' : 'is-hidden'}">${m}</span>`;
+        }).join('');
+
+        document.querySelectorAll('#permMatrix [data-col]').forEach((cell) => {
+          cell.classList.toggle('col-highlight', cell.dataset.col === key);
+        });
+      }
+
+      const rolePills = document.querySelectorAll('.role-pill');
+      rolePills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          rolePills.forEach((p) => p.classList.toggle('is-active', p === pill));
+          renderRole(pill.dataset.role);
+        });
+      });
+      renderRole('chief');
+
+      /* ----------------------------------------------------------------------
+         4. Auth Tabs & Copy Toast
+         ---------------------------------------------------------------------- */
+      const authTabs = document.querySelectorAll('[data-auth-tab]');
+      const authPanels = document.querySelectorAll('[data-auth-panel]');
+      authTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.authTab;
+          authTabs.forEach((b) => b.classList.toggle('is-active', b === btn));
+          authPanels.forEach((p) => p.classList.toggle('is-active', p.dataset.authPanel === t));
+        });
+      });
+
+      const toast = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('is-shown');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('is-shown'), 2200);
+      }
+
+      document.querySelectorAll('[data-copy]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const text = btn.dataset.copy;
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast(`已复制：${text}`);
+          } catch {
+            showToast(`请手动复制：${text}`);
+          }
+        });
+      });
+
+      /* ----------------------------------------------------------------------
+         5. Layout Blueprint Zone Inspector
+         ---------------------------------------------------------------------- */
+      const zones = {
+        sidebar: {
+          tag: '导航框架',
+          title: '左侧菜单',
+          body: '用于切换平台各功能页面。总编与负责人可见全部 8 个菜单；部长无「用户管理」；成员无「用户管理」「数据统计」；老师与学生只有「线索中心」「核查任务」「历史案例」。手机和平板上改为点左上角 ☰ 打开抽屉菜单。'
+        },
+        search: {
+          tag: '顶栏交互 · 全局检索',
+          title: '搜索框',
+          body: '输入后实时弹出最多 6 条匹配案件（按案件编号、标题、负责人、结论匹配）。点某条直接进入案件；按回车或点「查看全部结果」跳到核查任务页查看完整结果。在工作台输入时，待审与进行中列表会同步过滤。'
+        },
+        timerange: {
+          tag: '顶栏交互 · 仅工作台显示',
+          title: '时间范围选择器',
+          body: '提供「今日 / 近 7 日 / 近 30 日 / 本年度」四个时间窗，仅在工作台页面显示。注意：时间范围只影响「累计线索」和四宫格指标，下方雷达图、漏斗与柱状图等不随其变化。'
+        },
+        lights: {
+          tag: '顶栏交互 · 宽屏显示',
+          title: '四项能力状态灯',
+          body: '宽屏下显示 Ark LLM、Google 联网搜索、反向搜图、GitHub 图床四项能力。绿勾表示已启用，灰横线表示未启用或未配置。未启用能力会在对应核查环节如实标注，不会伪造结果。'
+        },
+        bell: {
+          tag: '顶栏交互 · 审核提醒',
+          title: '通知铃铛',
+          body: '点击后页面顶部弹出提示条，显示当前待人工审核的案件数量，帮助审核人快速感知待办积压情况。'
+        },
+        usermenu: {
+          tag: '顶栏交互 · 右上角',
+          title: '用户菜单',
+          body: '显示当前登录账号的「姓名 · 角色」及所属体系（工作室 / 教学）。点击下拉可执行「修改密码」或「退出登录」。'
+        },
+        audit: {
+          tag: '审计合规',
+          title: '操作留痕机制',
+          body: '登录、提交线索、推进环节、审核与驳回、编辑和导出报告、案例沉淀、删除、用户增删改、批量导入及各类密码操作均会记入操作日志，可在「用户管理 → 查看操作日志」查看最近 100 条记录。'
+        }
+      };
+
+      const zoneBtns = document.querySelectorAll('[data-zone]');
+      zoneBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const z = zones[btn.dataset.zone];
+          if (!z) return;
+          zoneBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+          document.getElementById('zTag').textContent = z.tag;
+          document.getElementById('zTitle').textContent = z.title;
+          document.getElementById('zBody').textContent = z.body;
+        });
+      });
+
+      /* ----------------------------------------------------------------------
+         6. Module Switcher (5.1 - 5.9) & Case Workbench Sub-tabs (A - I)
+         ---------------------------------------------------------------------- */
+      const modPills = document.querySelectorAll('.mod-pill');
+      const modPanels = document.querySelectorAll('.module-panel');
+      const toggleAllBtn = document.getElementById('toggleAllModulesBtn');
+      let showAllModules = false;
+
+      function activateModule(modId) {
+        if (showAllModules) {
+          showAllModules = false;
+          toggleAllBtn.setAttribute('aria-pressed', 'false');
+          toggleAllBtn.textContent = '展开全部模块';
+        }
+        modPills.forEach((p) => p.classList.toggle('is-active', p.dataset.mod === modId));
+        modPanels.forEach((panel) => panel.classList.toggle('is-hidden', panel.id !== modId));
+      }
+
+      modPills.forEach((pill) => {
+        pill.addEventListener('click', () => activateModule(pill.dataset.mod));
+      });
+
+      toggleAllBtn.addEventListener('click', () => {
+        showAllModules = !showAllModules;
+        toggleAllBtn.setAttribute('aria-pressed', String(showAllModules));
+        toggleAllBtn.textContent = showAllModules ? '切回单模块聚焦' : '展开全部模块';
+        if (showAllModules) {
+          modPanels.forEach((panel) => panel.classList.remove('is-hidden'));
+        } else {
+          const activePill = document.querySelector('.mod-pill.is-active') || modPills[0];
+          activateModule(activePill.dataset.mod);
+        }
+      });
+
+      document.querySelectorAll('[data-jump-mod]').forEach((link) => {
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          const modId = link.dataset.jumpMod;
+          activateModule(modId);
+          document.getElementById(modId).scrollIntoView({ behavior: RM ? 'auto' : 'smooth' });
+        });
+      });
+
+      const caseTabs = document.querySelectorAll('[data-casetab]');
+      const casePanels = document.querySelectorAll('[data-casepanel]');
+      caseTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.casetab;
+          caseTabs.forEach((b) => b.classList.toggle('is-active', b === btn));
+          casePanels.forEach((p) => p.classList.toggle('is-active', p.dataset.casepanel === t));
+        });
+      });
+
+      /* ----------------------------------------------------------------------
+         7. Searchable FAQ Accordion
+         ---------------------------------------------------------------------- */
+      const faqItems = Array.from(document.querySelectorAll('.faq-item'));
+      faqItems.forEach((item) => {
+        const trigger = item.querySelector('.faq-trigger');
+        trigger.addEventListener('click', () => {
+          item.classList.toggle('is-open');
+        });
+      });
+
+      const faqSearch = document.getElementById('faqSearch');
+      const faqCount = document.getElementById('faqCount');
+      faqSearch.addEventListener('input', () => {
+        const q = faqSearch.value.trim().toLowerCase();
+        let visible = 0;
+        faqItems.forEach((item) => {
+          const text = item.textContent.toLowerCase();
+          const match = !q || text.includes(q);
+          item.style.display = match ? '' : 'none';
+          if (match) {
+            visible++;
+            if (q) item.classList.add('is-open');
+          }
+        });
+        faqCount.textContent = q ? `匹配 ${visible} / 15 条` : '显示全部 15 条';
+      });
+
+      /* ----------------------------------------------------------------------
+         8. Global Search Modal (Cmd+K / Ctrl+K) & Print
+         ---------------------------------------------------------------------- */
+      const searchIndex = [
+        { title: '1. 平台简介与九环节闭环', sub: '提交线索 → 价值初筛 → 主张拆解 → 多语检索 → 人工审核', target: '#ch-pipeline' },
+        { title: '2. 角色与权限矩阵', sub: '总编、负责人、部长、成员、老师、学生 6 角色对比', target: '#ch-roles' },
+        { title: '3. 登录、注册与测试种子账号', sub: '张明 / 王思思 / 郭老师 / 林小满 账号与密码', target: '#ch-auth' },
+        { title: '4. 界面总览与状态灯', sub: '左侧菜单、顶栏搜索框、时间范围、状态灯、操作留痕', target: '#ch-layout' },
+        { title: '5.1 工作台', sub: '累计线索、四宫格、48 小时倒计时、热力图', target: '#mod-workbench', mod: 'mod-workbench' },
+        { title: '5.2 线索中心（新建线索）', sub: '文本核查、LLM 翻译、草稿暂存、指派核查员', target: '#mod-clue', mod: 'mod-clue' },
+        { title: '5.3 核查任务', sub: '每页 12 条、筛选搜索、批量删除、沉淀教学案例', target: '#mod-tasks', mod: 'mod-tasks' },
+        { title: '5.4 案件工作台（A–I 操作）', sub: '一键自动核查、单环节重算、编辑报告、四级审核、导出 PDF/Word', target: '#mod-case', mod: 'mod-case' },
+        { title: '5.5 证据库', sub: '500 条显示上限、CSV 导出、争议证据与信源分布', target: '#mod-evidence', mod: 'mod-evidence' },
+        { title: '5.6 历史案例', sub: '已结案数、沉淀率、平均结案时长、结案时间线', target: '#mod-cases', mod: 'mod-cases' },
+        { title: '5.7 知识库', sub: '核查规范、核查方法、信源分级、典型案例（200 条上限）', target: '#mod-kb', mod: 'mod-kb' },
+        { title: '5.8 数据统计', sub: '结案率目标 60%、成员产出、近 12 周趋势', target: '#mod-stats', mod: 'mod-stats' },
+        { title: '5.9 用户管理', sub: '新增用户、批量导入学生、任务负载上限 4 件、操作日志', target: '#mod-users', mod: 'mod-users' },
+        { title: '6. 常见问题与价值初筛规则', sub: '15 条报错排查、LLM 与模板 70 分/55 分规则', target: '#ch-faq' },
+        { title: '7. 核心名词说明', sub: '案件编号 FC、线索编号 CLUE、10 类结论、A/B/C 信源等级', target: '#ch-glossary' }
+      ];
+
+      const modal = document.getElementById('searchModal');
+      const modalInput = document.getElementById('modalSearchInput');
+      const modalResults = document.getElementById('modalResults');
+
+      function renderSearchResults(query) {
+        const q = query.trim().toLowerCase();
+        const hits = searchIndex.filter((item) => !q || item.title.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q));
+        if (!hits.length) {
+          modalResults.innerHTML = '<div style="padding:20px; text-align:center; font-size:13.5px; color:var(--muted);">未找到匹配的手册条目</div>';
+          return;
+        }
+        modalResults.innerHTML = hits.map((item, idx) => `
+          <button type="button" class="search-result-item" data-idx="${idx}">
+            <div>
+              <div class="search-result-title">${item.title}</div>
+              <div class="search-result-sub">${item.sub}</div>
+            </div>
+            <span class="mono" style="font-size:11px; color:var(--muted);">跳转 →</span>
+          </button>
+        `).join('');
+
+        modalResults.querySelectorAll('.search-result-item').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = hits[Number(btn.dataset.idx)];
+            closeModal();
+            if (item.mod) activateModule(item.mod);
+            const el = document.querySelector(item.target);
+            if (el) el.scrollIntoView({ behavior: RM ? 'auto' : 'smooth' });
+          });
+        });
+      }
+
+      function openModal() {
+        modal.classList.add('is-open');
+        modalInput.value = '';
+        renderSearchResults('');
+        setTimeout(() => modalInput.focus(), 20);
+      }
+
+      function closeModal() {
+        modal.classList.remove('is-open');
+      }
+
+      document.getElementById('openSearchBtn').addEventListener('click', openModal);
+      document.getElementById('closeSearchBtn').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+      modalInput.addEventListener('input', () => renderSearchResults(modalInput.value));
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          modal.classList.contains('is-open') ? closeModal() : openModal();
+        } else if (e.key === 'Escape' && modal.classList.contains('is-open')) {
+          closeModal();
+        }
+      });
+
+      document.getElementById('printManualBtn').addEventListener('click', () => window.print());
+    })();
+  </script>
+</body>
+</html>
