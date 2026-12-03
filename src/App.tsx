@@ -17,6 +17,7 @@ import {
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { ScrollToTop } from './components/ScrollToTop';
+import { ConfirmProvider } from './components/ConfirmDialog';
 import { LoginPage, AuthenticatedUser } from './components/LoginPage';
 import { api, getSavedToken, setSavedToken, clearSavedToken, AUTH_EXPIRED_EVENT } from './api/client';
 import type { TaskItemApi } from './api/client';
@@ -96,8 +97,10 @@ export default function App() {
 
   return (
     <RouterImpl>
-      <ScrollToTop />
-      <AppShell />
+      <ConfirmProvider>
+        <ScrollToTop />
+        <AppShell />
+      </ConfirmProvider>
     </RouterImpl>
   );
 }
@@ -477,7 +480,7 @@ function AppShell() {
             <Route
               path="/evidence"
               element={guard('evidence.view',
-                <EvidenceView onSelectCase={openCase} />
+                <EvidenceView onSelectCase={openCase} currentUser={currentUser} />
               )}
             />
 

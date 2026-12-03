@@ -1,17 +1,33 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useElementWidth } from '../../utils/useElementWidth';
 import { api } from '../../api/client';
-import type { StatisticsPayload } from '../../api/client';
+import type { StatisticsPayload, StatisticsRange } from '../../api/client';
 import { useApiData, LoadErrorBar, LoadingCards } from '../../api/hooks';
 
 const FUNNEL_COLORS = ['#3B82F6', '#60A5FA', '#60A5FA', '#93C5FD', '#F59E0B', '#94A3B8', '#10B981'];
 const PLATFORM_COLORS = ['#2563EB', '#3B82F6', '#60A5FA', '#93C5FD', '#BFDBFE', '#DBEAFE'];
 
+/** 统计区间(后端按区间过滤新建案件/线索并决定趋势分桶粒度) */
+const RANGE_OPTIONS: { key: StatisticsRange; label: string }[] = [
+  { key: '7d', label: '近7日' },
+  { key: '30d', label: '近30日' },
+  { key: '90d', label: '近90日' },
+  { key: 'year', label: '本年度' },
+  { key: 'all', label: '累计' },
+];
+
+/** 趋势标题随分桶粒度变化 */
+const trendTitle = (range: StatisticsRange): string => {
+  const prefix = RANGE_OPTIONS.find((r) => r.key === range)?.label ?? '统计区间';
+  return `${prefix}线索量与结案量`;
+};
+
 export const StatisticsView: React.FC = () => {
   const [trendRef, trendWidth] = useElementWidth<HTMLDivElement>();
+  const [range, setRange] = useState<StatisticsRange>('30d');
 
-  // 后端统计聚合(只认后端数据,未就绪时整页骨架/空态,无本地演示兜底)
-  const statsQuery = useApiData<StatisticsPayload>(() => api.statistics());
+  // 后端统计聚合(只认后端数据,未就绪时整页骨架/空态,无本地演示兜底;切换区间重新拉取)
+  const statsQuery = useApiData<StatisticsPayload>(() => api.statistics(range), [range]);
   const stats = statsQuery.data;
   const overview = stats?.overview;
 
@@ -19,8 +35,9 @@ export const StatisticsView: React.FC = () => {
   // series starting at x=40, 20px right padding).
   const trendLeft = 40;
   const trendRight = Math.max(trendWidth - 20, trendLeft + 1);
-  const trendClues = stats?.weeklyTrends?.clues ?? [];
-  const trendClosed = stats?.weeklyTrends?.closed ?? [];
+  const trendLabels = stats?.trends?.labels ?? [];
+  const trendClues = stats?.trends?.clues ?? [];
+  const trendClosed = stats?.trends?.closed ?? [];
   const seriesLen = Math.max(trendClues.length, trendClosed.length);
   const trendStep =
     seriesLen > 1 ? (trendRight - trendLeft) / (seriesLen - 1) : 0;
@@ -35,6 +52,8 @@ export const StatisticsView: React.FC = () => {
   const closedPolyline = trendPoints(trendClosed);
   const lastIdx = seriesLen - 1;
   const midIdx = Math.floor(seriesLen / 2);
+  // x 轴刻度:首/中/末三处标注分桶标签(日/周/月由后端决定)
+  const xTicks = [0, midIdx, lastIdx].filter((i, pos, arr) => trendLabels[i] !== undefined && arr.indexOf(i) === pos);
   // Gridlines at 25% intervals; y-axis labels show actual values.
   const gridYs = [20, 60, 100, 140];
   const gridLabels = gridYs.map((_, i) => {
@@ -112,12 +131,30 @@ export const StatisticsView: React.FC = () => {
             数据统计
           </h1>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            核查工作概况与结论分布 · 统计区间 {overview?.dateFrom ?? '2026-01-01'} 至 {overview?.dateTo ?? '—'}
+            核查工作概况与结论分布 · 统计区间 {overview?.dateFrom ?? '—'} 至 {overview?.dateTo ?? '—'}
           </p>
         </div>
         <div className="text-right text-[11px] text-slate-400">
-          数据同步 {new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} · 口径: 全工作室 &nbsp;&nbsp;共 {totalCases} 个案件 / {totalEvidence} 条证据
+          {statsQuery.loading ? '数据更新中…' : `数据同步 ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`} · 口径: 全工作室 &nbsp;&nbsp;共 {totalCases} 个案件 / {totalEvidence} 条证据
         </div>
+      </div>
+
+      {/* 时间区间筛选(口径 = 区间内新建的案件/线索;趋势分桶粒度随之变化) */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {RANGE_OPTIONS.map((opt) => (
+          <button
+            key={opt.key}
+            onClick={() => setRange(opt.key)}
+            disabled={statsQuery.loading}
+            className={`px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-colors cursor-pointer disabled:cursor-default ${
+              range === opt.key
+                ? 'bg-slate-800 text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
       </div>
 
       {/* 4 Metric Cards */}
@@ -323,14 +360,14 @@ export const StatisticsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Row 2: 近 12 周案件量与结案量 (8 cols) + 成员产出 (4 cols) */}
+      {/* Row 2: 区间线索量与结案量 (8 cols) + 成员产出 (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        {/* Left: 12-Week Trend Line Chart (8 cols) */}
+        {/* Left: Trend Line Chart (8 cols) */}
         <div className="lg:col-span-8 bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs space-y-3">
           <div className="flex items-center justify-between border-b border-slate-100 pb-2">
             <div className="flex items-center gap-1.5 font-bold text-[12.5px] text-[#0F172A]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]"></span>
-              近 12 周案件量与结案量
+              {trendTitle(range)}
             </div>
             <div className="flex items-center gap-3 text-[10px]">
               <span className="flex items-center gap-1 text-[#2563EB]">
@@ -391,6 +428,20 @@ export const StatisticsView: React.FC = () => {
               />
               <circle cx={trendLeft + lastIdx * trendStep} cy={toY(trendClosed[lastIdx])} r="4" fill="#10B981" />
               <circle cx={trendLeft + midIdx * trendStep} cy={toY(trendClosed[midIdx])} r="3.5" fill="#10B981" />
+
+              {/* X 轴分桶标签(首/中/末) */}
+              {xTicks.map((i) => (
+                <text
+                  key={`x-${i}`}
+                  x={trendLeft + i * trendStep}
+                  y="156"
+                  fill="#94A3B8"
+                  fontSize="10"
+                  textAnchor={i === 0 ? 'start' : i === lastIdx ? 'end' : 'middle'}
+                >
+                  {trendLabels[i]}
+                </text>
+              ))}
             </svg>
             ) : (
               <div className="absolute inset-0 flex items-center justify-center text-[11px] text-slate-400">

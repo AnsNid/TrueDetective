@@ -14,6 +14,7 @@ import {
 import { api } from '../../api/client';
 import type { AuthenticatedUser } from '../LoginPage';
 import { hasPerm } from '../../auth/permissions';
+import { useConfirm } from '../ConfirmDialog';
 
 interface CluesViewProps {
   onSuccessSubmit?: (caseId: string, caseTitle: string) => void;
@@ -21,6 +22,7 @@ interface CluesViewProps {
 }
 
 export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUser }) => {
+  const confirm = useConfirm();
   const [clueType, setClueType] = useState<'text' | 'image' | 'video' | 'audio'>('text');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -40,6 +42,16 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [translateError, setTranslateError] = useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  // 图片上传与识图(素材库 aid + 预览 + 多模态识别结果)
+  const [imageAid, setImageAid] = useState(0);
+  const [imageFileName, setImageFileName] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [isRecognizing, setIsRecognizing] = useState(false);
+  const [recognizeError, setRecognizeError] = useState<string | null>(null);
+  const [recognizeInfo, setRecognizeInfo] = useState<{ suspected: string; scene: string; model: string } | null>(null);
+  // 网页读取(直连 + Tavily Extract 兜底)
+  const [isFetchingUrl, setIsFetchingUrl] = useState(false);
+  const [fetchUrlError, setFetchUrlError] = useState<string | null>(null);
   const [members, setMembers] = useState<{ name: string; role: string; load: number }[]>([]);
   const [recentCases, setRecentCases] = useState<{ id: string; title: string }[]>([]);
   const [recentClues, setRecentClues] = useState<
@@ -62,6 +74,9 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
         if (draft.account) setAccount(draft.account);
         if (draft.sourceUrl) setSourceUrl(draft.sourceUrl);
         if (draft.imageUrl) setImageUrl(draft.imageUrl);
+        if (draft.imageAid) setImageAid(draft.imageAid);
+        if (draft.imageFileName) setImageFileName(draft.imageFileName);
+        if (draft.clueType === 'image') setClueType('image');
         if (draft.priority) setPriority(draft.priority);
         if (draft.savedAt) setDraftSavedAt(draft.savedAt);
       }
@@ -131,11 +146,141 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
     }
   };
 
+  /** 平台猜测:按来源域名映射常见平台(读取网页成功后自动填充,可手改) */
+  const guessPlatform = (url: string): string => {
+    try {
+      const host = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+      const map: Record<string, string> = {
+        'x.com': 'X(Twitter)', 'twitter.com': 'X(Twitter)', 'facebook.com': 'Facebook',
+        'instagram.com': 'Instagram', 'youtube.com': 'YouTube', 'youtu.be': 'YouTube',
+        'tiktok.com': 'TikTok', 'reddit.com': 'Reddit', 'telegram.org': 'Telegram',
+        't.me': 'Telegram', 'medium.com': 'Medium', 'substack.com': 'Substack',
+      };
+      if (map[host]) return map[host];
+      const base = host.split('.')[0];
+      return base ? base.charAt(0).toUpperCase() + base.slice(1) : '';
+    } catch {
+      return '';
+    }
+  };
+
+  const handleFetchUrl = async () => {
+    const url = sourceUrl.trim();
+    if (!/^https?:\/\//i.test(url)) {
+      setFetchUrlError('请先在「原始链接」填写 http/https 网址');
+      return;
+    }
+    if (isFetchingUrl) return;
+    setIsFetchingUrl(true);
+    setFetchUrlError(null);
+    try {
+      const res = await api.fetchUrl(url);
+      if (res.code === 200) {
+        if (res.data?.content) {
+          if (content.trim() && content.trim() !== res.data.content) {
+            const overwrite = await confirm({
+              title: '覆盖原文内容',
+              message: '原文内容已有填写,是否用网页正文覆盖？当前填写的原文将丢失。',
+              danger: true,
+              confirmText: '覆盖',
+            });
+            if (!overwrite) return;
+          }
+          setContent(res.data.content);
+        }
+        if (res.data?.title) {
+          if (!title.trim()) {
+            setTitle(res.data.title.slice(0, 100));
+          }
+        }
+        if (!platform.trim()) {
+          const guess = guessPlatform(url);
+          if (guess) setPlatform(guess);
+        }
+      } else {
+        setFetchUrlError(res.message || '网页读取失败,请稍后重试或手动粘贴正文');
+      }
+    } finally {
+      setIsFetchingUrl(false);
+    }
+  };
+
+  const handleUploadImage = async (file: File) => {
+    if (isUploading) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/i.test(file.type)) {
+      setRecognizeError('仅支持 jpg/png/webp/gif 图片');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setRecognizeError('图片大小需在 10MB 以内');
+      return;
+    }
+    setIsUploading(true);
+    setRecognizeError(null);
+    setRecognizeInfo(null);
+    try {
+      const res = await api.uploadImage(file);
+      if (res.code === 200 && res.data?.aid) {
+        setImageAid(res.data.aid);
+        setImageUrl(res.data.url || '');
+        setImageFileName(file.name);
+      } else {
+        setRecognizeError(res.message || '图片上传失败');
+      }
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleRecognizeImage = async () => {
+    if (imageAid <= 0) {
+      setRecognizeError('请先上传图片');
+      return;
+    }
+    if (isRecognizing) return;
+    setIsRecognizing(true);
+    setRecognizeError(null);
+    try {
+      const res = await api.recognizeImage(imageAid, title.trim());
+      if (res.code === 200 && res.data) {
+        const d = res.data;
+        if (d.text_in_image && (!content.trim() || (await confirm({
+          title: '覆盖原文内容',
+          message: '原文内容已有填写,是否用识别出的图内文字覆盖？当前填写的原文将丢失。',
+          danger: true,
+          confirmText: '覆盖',
+        })))) {
+          setContent(d.text_in_image);
+        }
+        if (!title.trim() && d.suggested_title) {
+          setTitle(d.suggested_title.slice(0, 100));
+        }
+        setRecognizeInfo({ suspected: d.suspected, scene: d.scene_description, model: d.model });
+      } else {
+        setRecognizeError(res.message || '识图失败(多模态模型不可用或调用失败)');
+      }
+    } finally {
+      setIsRecognizing(false);
+    }
+  };
+
+  const SUSPECTED_LABELS: Record<string, string> = {
+    real_scene: '真实现场',
+    ai_generated: '疑似AI生成',
+    ps_edited: '疑似篡改',
+    old_image_reuse: '疑似旧图新用',
+    unclear: '无法判断',
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    if (clueType !== 'text') {
-      setSubmitError('媒体文件上传尚未接入,请改用文本或原文链接提交,避免丢失图片/音视频材料');
+    if (clueType === 'video' || clueType === 'audio') {
+      setSubmitError('视频/音频上传尚未接入,请先粘贴转写文本并以文本类型提交');
+      return;
+    }
+    if (clueType === 'image' && imageAid <= 0 && !imageUrl.trim()) {
+      setSubmitError('图片核查需要先上传图片(或填写图片公开链接)');
       return;
     }
     setSubmitError(null);
@@ -151,6 +296,7 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
         publishTime: publishTime.trim(),
         sourceUrl: sourceUrl.trim(),
         imageUrl: imageUrl.trim(),
+        imageAid: clueType === 'image' ? imageAid : 0,
         priority,
         assignee,
         relatedCase,
@@ -177,7 +323,7 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
     const savedAt = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
     localStorage.setItem(
       draftKey,
-      JSON.stringify({ title, content, translation, platform, account, sourceUrl, imageUrl, priority, savedAt })
+      JSON.stringify({ title, content, translation, platform, account, sourceUrl, imageUrl, imageAid, imageFileName, clueType, priority, savedAt })
     );
     setDraftSavedAt(savedAt);
     setIsDraftSaved(true);
@@ -297,8 +443,7 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
                 {/* Image */}
                 <div
                   onClick={() => setClueType('image')}
-                  aria-disabled="true"
-                  title="媒体上传与反向搜图尚未接入,请先使用文本/链接核查"
+                  title="上传图片后自动识图,识别文字照常走核查流程"
                   className={`p-2.5 rounded-lg border cursor-pointer transition-all relative ${
                     clueType === 'image'
                       ? 'border-[#2563EB] bg-blue-50/40 text-blue-900 shadow-xs'
@@ -316,7 +461,7 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
                       </span>
                     )}
                   </div>
-                  <div className="text-[10px] text-slate-500 leading-snug">照片 / 图像溯源</div>
+                  <div className="text-[10px] text-slate-500 leading-snug">上传识图 · 图像溯源</div>
                 </div>
 
                 {/* Video */}
@@ -369,13 +514,76 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
               </div>
             </div>
 
+            {/* 图片上传与识图(图片核查类型) */}
+            {clueType === 'image' && (
+              <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-semibold text-slate-700 flex items-center gap-1">
+                    <Image className="w-3.5 h-3.5 text-indigo-600" />
+                    上传图片 <span className="text-rose-500">*</span>
+                    <span className="font-normal text-slate-400">(jpg/png/webp/gif,≤10MB,走素材库)</span>
+                  </label>
+                  {imageAid > 0 && (
+                    <span className="text-[10px] text-emerald-600 font-medium">已上传 · aid {imageAid}</span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-blue-400 text-[11.5px] font-semibold text-slate-700 cursor-pointer transition-colors shadow-xs">
+                    {imageAid > 0 ? '重新选择图片' : '选择图片'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) void handleUploadImage(file);
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleRecognizeImage}
+                    disabled={isRecognizing || isUploading || imageAid <= 0}
+                    className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[11.5px] font-semibold cursor-pointer transition-colors shadow-xs"
+                  >
+                    {isRecognizing ? '识图中(LLM 调用,约 10-30 秒)…' : '识别图中信息(多模态)'}
+                  </button>
+                  {imageFileName && (
+                    <span className="text-[10.5px] text-slate-500 truncate max-w-[220px]" title={imageFileName}>
+                      {imageFileName}
+                    </span>
+                  )}
+                </div>
+                {isUploading && <div className="text-[10.5px] text-blue-600">图片上传中…</div>}
+                {recognizeError && <div className="text-[10.5px] text-amber-600">⚠ {recognizeError}</div>}
+                {recognizeInfo && (
+                  <div className="text-[10.5px] text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 space-y-1">
+                    <div>
+                      初判: <span className="font-semibold text-indigo-700">{SUSPECTED_LABELS[recognizeInfo.suspected] ?? recognizeInfo.suspected}</span>
+                      {recognizeInfo.scene ? <span className="text-slate-400"> · {recognizeInfo.scene}</span> : null}
+                    </div>
+                    <div className="text-slate-400">识别文字已填入「原文内容」(可编辑),提交后环节 3-7 照常执行 · 模型 {recognizeInfo.model}</div>
+                  </div>
+                )}
+                {imageAid > 0 && imageUrl && (
+                  <img
+                    src={imageUrl}
+                    alt="线索图片预览"
+                    className="max-h-44 rounded-lg border border-slate-200 bg-white object-contain"
+                    loading="lazy"
+                  />
+                )}
+              </div>
+            )}
+
             {/* Original Content */}
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-[11px] font-semibold text-slate-700">
-                  原文内容 (外文原文或转写文本) <span className="text-rose-500">*</span>
+                  原文内容 (外文原文、识别文字或转写文本) <span className="text-rose-500">*</span>
                 </label>
-                <span className="text-[10px] text-slate-500">媒体上传尚未接入,音视频请先粘贴转写文本</span>
+                <span className="text-[10px] text-slate-500">视频/音频请先粘贴转写文本;图片可点上方「识别图中信息」自动填入</span>
               </div>
               <textarea
                 rows={3}
@@ -420,13 +628,13 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  图片公开链接 <span className="text-slate-400 font-normal">(随线索保存,当前不执行识图)</span>
+                  {clueType === 'image' ? '图片地址(上传后自动填充,可手填公网链接)' : '图片公开链接'} <span className="text-slate-400 font-normal">(随线索保存{clueType === 'text' ? ',文本线索仅存链接' : ''})</span>
                 </label>
                 <input
                   type="text"
                   value={imageUrl}
                   onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="https://...（仅保存链接，不会自动识图）"
+                  placeholder="https://...（图片核查以上传为准;手填公网链接也可用于识图）"
                   className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 text-[11.5px] focus:outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white"
                 />
               </div>
@@ -472,13 +680,25 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
             {/* Original Link & Submitter */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  原始链接
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-semibold text-slate-700">原始链接</label>
+                  <button
+                    type="button"
+                    onClick={handleFetchUrl}
+                    disabled={isFetchingUrl}
+                    className="text-[10.5px] text-[#2563EB] hover:text-blue-800 font-semibold cursor-pointer underline flex items-center gap-1"
+                  >
+                    {isFetchingUrl ? '读取中(直连,超时自动换 Tavily)…' : '读取网页标题/正文'}
+                  </button>
+                </div>
+                {fetchUrlError && (
+                  <div className="text-[10.5px] text-amber-600 mb-1">⚠ {fetchUrlError}</div>
+                )}
                 <input
                   type="text"
                   value={sourceUrl}
                   onChange={(e) => setSourceUrl(e.target.value)}
+                  placeholder="https://...（填写后可一键读取标题与正文）"
                   className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 text-[11.5px] focus:outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white"
                 />
               </div>
@@ -496,7 +716,7 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
             </div>
 
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-700">
-              图片、视频、音频上传及 OCR/反向搜图尚未接入。当前请提交文本、转写文本或原始链接；媒体材料不会被静默丢弃。
+              图片核查已支持上传与多模态识图(识别文字自动填入原文,环节 3-7 照常执行);视频/音频上传及反向搜图尚未接入,请先粘贴转写文本。媒体材料不会被静默丢弃。
             </div>
 
             {/* Priority, Assignee, Related Case */}

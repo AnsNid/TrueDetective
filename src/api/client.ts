@@ -140,6 +140,39 @@ export async function apiRequest<T = any>(
   }
 }
 
+/** 上传请求(multipart;不设 Content-Type,由浏览器带 boundary) */
+export async function apiUpload<T = any>(
+  endpoint: string,
+  form: FormData
+): Promise<ApiEnvelope<T>> {
+  const token = getSavedToken();
+  const headers = new Headers();
+  if (token) {
+    headers.set('x-token', `Bearer ${token}`);
+  }
+  try {
+    const response = await fetch(`${BASE_URI}${endpoint}`, { method: 'POST', headers, body: form });
+    const json = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
+    if (response.status === 401) {
+      clearSavedToken();
+      const message = json?.message || '您的登录凭据已失效，请重新登录。';
+      notifyAuthExpired(message);
+      return { code: 401, message, data: null as T };
+    }
+    if (!json) {
+      return { code: 500, message: `接口响应异常(${response.status})`, data: null as T };
+    }
+    if (json.code === 401) {
+      clearSavedToken();
+      notifyAuthExpired(json.message || '您的登录凭据已失效，请重新登录。');
+    }
+    return json;
+  } catch (error) {
+    console.error(`API Upload to ${endpoint} failed:`, error);
+    return { code: 201, message: '网络连接错误,图片上传失败,请确认后端已启动', data: null as T };
+  }
+}
+
 /* ============ 数据类型(与后端契约对应) ============ */
 
 export interface BackendUser {
@@ -239,6 +272,7 @@ export interface EvidenceItem {
 
 export interface StatisticsPayload {
   overview: {
+    range: string;
     totalCases: number;
     ongoing: number;
     closed: number;
@@ -250,7 +284,8 @@ export interface StatisticsPayload {
   };
   conclusionBars: { label: string; value: number; color: string }[];
   funnel: { name: string; count: number; w: string }[];
-  weeklyTrends: { labels: string[]; clues: number[]; closed: number[] };
+  /** 趋势分桶(按日/周/月,由后端按区间决定);旧字段名 weeklyTrends 已废弃 */
+  trends: { labels: string[]; clues: number[]; closed: number[] };
   memberOutput: {
     name: string;
     initial: string;
@@ -262,6 +297,9 @@ export interface StatisticsPayload {
   platforms: { platform: string; count: number }[];
   contentTypeBreakdown: { text: number; image: number; videoAudio: number };
 }
+
+/** 统计区间键(与后端 normalizeStatisticsRange 对应) */
+export type StatisticsRange = '7d' | '30d' | '90d' | 'year' | 'all';
 
 export interface HistoryItemApi {
   id: string;
@@ -362,7 +400,8 @@ export const api = {
 
   dashboardCharts: () => apiRequest<DashboardChartsPayload>('/dashboardCharts'),
 
-  statistics: () => apiRequest<StatisticsPayload>('/statistics'),
+  statistics: (range: StatisticsRange = 'all') =>
+    apiRequest<StatisticsPayload>(`/statistics?range=${encodeURIComponent(range)}`),
 
   tasks: (params?: { tab?: string; keyword?: string; page?: number; pageSize?: number }) => {
     const q = new URLSearchParams();
@@ -379,6 +418,34 @@ export const api = {
       '/createClue',
       { method: 'POST', body: JSON.stringify(payload) }
     ),
+
+  /** 上传线索图片(走全局素材库,返回 aid 与地址) */
+  uploadImage: (file: File) => {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return apiUpload<{ aid: number; url: string; name: string; size: number }>('/uploadImage', form);
+  },
+
+  /** 识图:提取图内文字/场景/真伪线索(多模态大模型) */
+  recognizeImage: (aid: number, context = '') =>
+    apiRequest<{
+      text_in_image: string;
+      scene_description: string;
+      suggested_title: string;
+      suspected: string;
+      reason: string;
+      model: string;
+    }>('/recognizeImage', {
+      method: 'POST',
+      body: JSON.stringify({ aid, context }),
+    }),
+
+  /** 输入网址读取标题与正文(直连优先,Tavily Extract 兜底) */
+  fetchUrl: (url: string) =>
+    apiRequest<{ title: string; content: string; description: string; method: string }>('/fetchUrl', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    }),
 
   translate: (text: string) =>
     apiRequest<{ text: string; method: string }>('/translateClue', {
@@ -452,6 +519,12 @@ export const api = {
       method: 'POST',
     }),
 
+  /** 撤回案例沉淀(删除知识库中的沉淀记录,可重新沉淀) — 总编/负责人 */
+  withdrawDeposit: (caseNo: string) =>
+    apiRequest<{ caseNo: string }>(`/cases/${encodeURIComponent(caseNo)}/withdrawDeposit`, {
+      method: 'POST',
+    }),
+
   deleteCase: (caseNo: string) =>
     apiRequest<{ caseNo: string }>(`/cases/${encodeURIComponent(caseNo)}`, { method: 'DELETE' }),
 
@@ -462,6 +535,10 @@ export const api = {
     }),
 
   evidence: () => apiRequest<{ list: EvidenceItem[]; summary: EvidenceSummary; total?: number; truncated?: boolean }>('/evidence'),
+
+  /** 删除证据(连带其信源评价) — 总编/负责人 */
+  deleteEvidence: (id: number) =>
+    apiRequest<{ id: number }>(`/evidence/${id}`, { method: 'DELETE' }),
 
   history: () => apiRequest<{ list: HistoryItemApi[] }>('/history'),
 

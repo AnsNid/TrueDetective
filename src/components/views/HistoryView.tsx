@@ -14,6 +14,7 @@ import type { HistoryItemApi } from '../../api/client';
 import { useApiData, LoadErrorBar, LoadingCards } from '../../api/hooks';
 import type { AuthenticatedUser } from '../LoginPage';
 import { hasPerm } from '../../auth/permissions';
+import { useConfirm } from '../ConfirmDialog';
 
 interface HistoryViewProps {
   onSelectCaseDetail?: (caseId: string) => void;
@@ -24,11 +25,15 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onSelectCaseDetail,
   currentUser,
 }) => {
+  const confirm = useConfirm();
   const [selectedCaseModal, setSelectedCaseModal] = useState<HistoryItemApi | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [depositingId, setDepositingId] = useState<string | null>(null);
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
 
   const canDeposit = hasPerm(currentUser?.permissions, 'case.review');
+  // 撤回沉淀为管理操作: 仅总编/负责人(knowledge.delete)
+  const canWithdraw = hasPerm(currentUser?.permissions, 'knowledge.delete');
 
   // 后端已结案案例
   const historyQuery = useApiData<{ list: HistoryItemApi[] }>(() => api.history());
@@ -49,6 +54,26 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       }
     } finally {
       setDepositingId(null);
+    }
+  };
+
+  const handleWithdraw = async (caseNo: string) => {
+    const ok = await confirm({
+      title: '撤回沉淀',
+      message: `确认撤回案件 ${caseNo} 的沉淀？知识库中的对应教学案例将被删除,之后可重新沉淀。`,
+      danger: true,
+      confirmText: '撤回',
+    });
+    if (!ok) return;
+    setWithdrawingId(caseNo);
+    try {
+      const res = await api.withdrawDeposit(caseNo);
+      showToast(res.code === 200 ? `案件 ${caseNo} 已撤回沉淀` : res.message || '撤回失败');
+      if (res.code === 200) {
+        historyQuery.reload();
+      }
+    } finally {
+      setWithdrawingId(null);
     }
   };
 
@@ -265,8 +290,20 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     </button>
                     <span>·</span>
                     {c.deposited ? (
-                      <span className="text-emerald-600 font-medium flex items-center gap-0.5">
-                        <Layers className="w-3 h-3" /> 已沉淀
+                      <span className="text-emerald-600 font-medium flex items-center gap-1.5">
+                        <span className="flex items-center gap-0.5"><Layers className="w-3 h-3" /> 已沉淀</span>
+                        {canWithdraw && (
+                          <>
+                            <span>·</span>
+                            <button
+                              onClick={() => handleWithdraw(c.id)}
+                              disabled={withdrawingId === c.id}
+                              className="text-rose-500 hover:text-rose-700 disabled:opacity-50 cursor-pointer font-medium"
+                            >
+                              {withdrawingId === c.id ? '撤回中…' : '撤回沉淀'}
+                            </button>
+                          </>
+                        )}
                       </span>
                     ) : canDeposit ? (
                       <button

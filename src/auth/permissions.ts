@@ -43,6 +43,7 @@ export type Permission =
   | 'case.execute'
   | 'case.delete'
   | 'evidence.view'
+  | 'evidence.delete'
   | 'history.view'
   | 'knowledge.view'
   | 'knowledge.edit'

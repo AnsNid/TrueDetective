@@ -16,6 +16,7 @@ import type { TaskItemApi, TasksPayload } from '../../api/client';
 import { LoadErrorBar, LoadingCards } from '../../api/hooks';
 import type { AuthenticatedUser } from '../LoginPage';
 import { hasPerm } from '../../auth/permissions';
+import { useConfirm } from '../ConfirmDialog';
 
 interface TasksViewProps {
   onOpenNewClue?: () => void;
@@ -33,6 +34,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   currentUser,
   searchInitial = '',
 }) => {
+  const confirm = useConfirm();
   const [filterTab, setFilterTab] = useState<'all' | 'ongoing' | 'closed' | 'high_priority'>('all');
   const [searchKey, setSearchKey] = useState(searchInitial.trim());
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -158,7 +160,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   const handleDeleteRow = async (task: TaskItemApi) => {
     if (rowAction) return;
-    if (!window.confirm(`确定删除案件 ${task.id} 吗？`)) return;
+    const ok = await confirm({
+      title: '删除案件',
+      message: `确定删除案件 ${task.id} 吗？删除后不再显示且没有恢复入口。`,
+      danger: true,
+      confirmText: '删除',
+    });
+    if (!ok) return;
     setRowAction({ id: task.id, type: 'delete' });
     try {
       const res = await api.deleteCase(task.id);
@@ -176,7 +184,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   const handleDepositRow = async (task: TaskItemApi) => {
     if (rowAction) return;
-    if (!window.confirm(`确定将案件 ${task.id} 沉淀为教学案例吗？`)) return;
+    const ok = await confirm({
+      title: '沉淀为教学案例',
+      message: `确定将案件 ${task.id} 沉淀为知识库教学案例吗？`,
+      confirmText: '沉淀',
+    });
+    if (!ok) return;
     setRowAction({ id: task.id, type: 'deposit' });
     try {
       const res = await api.depositCase(task.id);
@@ -188,7 +201,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   const handleBatchDelete = async () => {
     if (!selectedIds.length) return;
-    if (!window.confirm(`确定批量删除 ${selectedIds.length} 个案件吗？`)) return;
+    const ok = await confirm({
+      title: '批量删除案件',
+      message: `确定批量删除 ${selectedIds.length} 个案件吗？删除后不再显示且没有恢复入口。`,
+      danger: true,
+      confirmText: '全部删除',
+    });
+    if (!ok) return;
     const res = await api.batchDeleteCases(selectedIds);
     if (res.code === 200) {
       showToast(`已删除 ${res.data?.deleted ?? 0} 个案件`);

@@ -16,18 +16,27 @@ import {
 import { api } from '../../api/client';
 import type { EvidenceSummary } from '../../api/client';
 import { useApiData, LoadErrorBar, LoadingCards } from '../../api/hooks';
+import { hasPerm } from '../../auth/permissions';
+import { useConfirm } from '../ConfirmDialog';
 
 interface EvidenceViewProps {
   onSelectCase?: (caseId: string) => void;
+  currentUser?: { permissions?: string[] } | null;
 }
 
-export const EvidenceView: React.FC<EvidenceViewProps> = ({ onSelectCase }) => {
+export const EvidenceView: React.FC<EvidenceViewProps> = ({ onSelectCase, currentUser }) => {
+  const confirm = useConfirm();
   const [relationFilter, setRelationFilter] = useState<'全部' | '支持' | '反驳' | '背景' | '待确认'>('全部');
   const [sourceTypeFilter, setSourceTypeFilter] = useState<string>('全部信源');
   const [searchKey, setSearchKey] = useState('');
   const [copiedToast, setCopiedToast] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteToast, setDeleteToast] = useState<string | null>(null);
   // 本地分页:首屏渲染条数,点"加载更多"逐步展开(筛选变化时重置)
   const [visibleCount, setVisibleCount] = useState(80);
+
+  // 删除证据为管理操作: 仅总编/负责人(evidence.delete)
+  const canDelete = hasPerm(currentUser?.permissions, 'evidence.delete');
 
   // 后端证据库(列表 + 服务端汇总;超 500 条时后端截断并如实标记)
   const evidenceQuery = useApiData<{ list: EvidenceItem[]; summary: EvidenceSummary; total?: number; truncated?: boolean }>(() => api.evidence());
@@ -86,6 +95,27 @@ export const EvidenceView: React.FC<EvidenceViewProps> = ({ onSelectCase }) => {
   React.useEffect(() => {
     setVisibleCount(80);
   }, [relationFilter, sourceTypeFilter, searchKey]);
+
+  const handleDelete = async (item: EvidenceItem) => {
+    const ok = await confirm({
+      title: '删除证据',
+      message: `确认删除证据「${item.name}」？其信源评价记录将一并删除,操作不可恢复。`,
+      danger: true,
+      confirmText: '删除',
+    });
+    if (!ok) return;
+    setDeletingId(item.id);
+    try {
+      const res = await api.deleteEvidence(item.id);
+      setDeleteToast(res.code === 200 ? '证据已删除' : res.message || '删除失败');
+      setTimeout(() => setDeleteToast(null), 2500);
+      if (res.code === 200) {
+        evidenceQuery.reload();
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const handleExport = () => {
     const header = ['案件编号', '证据名称', '来源机构', '信源类型', '发布日期', '关系', '可信度'];
@@ -146,6 +176,14 @@ export const EvidenceView: React.FC<EvidenceViewProps> = ({ onSelectCase }) => {
             onClick={() => setCopiedToast(false)}
             className="text-blue-800 font-semibold underline cursor-pointer"
           >
+            知道了
+          </button>
+        </div>
+      )}
+      {deleteToast && (
+        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg flex items-center justify-between shadow-sm">
+          <span>{deleteToast}</span>
+          <button onClick={() => setDeleteToast(null)} className="text-rose-800 font-semibold underline cursor-pointer">
             知道了
           </button>
         </div>
@@ -309,24 +347,25 @@ export const EvidenceView: React.FC<EvidenceViewProps> = ({ onSelectCase }) => {
                     <th className="py-2.5 px-3 whitespace-nowrap">关系</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">类型</th>
                     <th className="py-2.5 pr-4 pl-3 whitespace-nowrap">可信度</th>
+                    {canDelete && <th className="py-2.5 pr-4 whitespace-nowrap">操作</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {evidenceQuery.error && !evidenceQuery.loading ? (
                     <tr>
-                      <td colSpan={7} className="px-3 py-2">
+                      <td colSpan={canDelete ? 8 : 7} className="px-3 py-2">
                         <LoadErrorBar message={evidenceQuery.error} onRetry={evidenceQuery.reload} />
                       </td>
                     </tr>
                   ) : evidenceQuery.loading ? (
                     <tr>
-                      <td colSpan={7} className="px-3 py-2">
+                      <td colSpan={canDelete ? 8 : 7} className="px-3 py-2">
                         <LoadingCards rows={3} />
                       </td>
                     </tr>
                   ) : filteredEvidence.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-3 py-8 text-center text-[12px] text-slate-400">
+                      <td colSpan={canDelete ? 8 : 7} className="px-3 py-8 text-center text-[12px] text-slate-400">
                         暂无符合条件的证据材料
                       </td>
                     </tr>
@@ -367,11 +406,23 @@ export const EvidenceView: React.FC<EvidenceViewProps> = ({ onSelectCase }) => {
                       <td className="py-2.5 pr-4 pl-3 whitespace-nowrap">
                         {getCredibilityBadge(item.credibility)}
                       </td>
+                      {canDelete && (
+                        <td className="py-2.5 pr-4 whitespace-nowrap">
+                          <button
+                            onClick={() => handleDelete(item)}
+                            disabled={deletingId === item.id}
+                            className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded px-1.5 py-0.5 disabled:opacity-50 cursor-pointer font-medium"
+                            title="删除该证据及其信源评价(不可恢复)"
+                          >
+                            {deletingId === item.id ? '删除中…' : '删除'}
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                   {filteredEvidence.length > visibleCount && (
                     <tr>
-                      <td colSpan={7} className="px-3 py-2.5 text-center border-t border-slate-100">
+                      <td colSpan={canDelete ? 8 : 7} className="px-3 py-2.5 text-center border-t border-slate-100">
                         <button
                           onClick={() => setVisibleCount((n) => n + 80)}
                           className="px-3 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11.5px] font-medium transition-colors cursor-pointer"

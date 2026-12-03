@@ -14,6 +14,7 @@ import type { KnowledgeItemApi } from '../../api/client';
 import { useApiData, LoadErrorBar, LoadingCards } from '../../api/hooks';
 import type { AuthenticatedUser } from '../LoginPage';
 import { hasPerm } from '../../auth/permissions';
+import { useConfirm } from '../ConfirmDialog';
 
 const CATEGORIES = ['全部条目', '核查规范', '核查方法', '信源分级', '典型案例'] as const;
 
@@ -32,6 +33,7 @@ interface KnowledgeViewProps {
 }
 
 export const KnowledgeView: React.FC<KnowledgeViewProps> = ({ currentUser }) => {
+  const confirm = useConfirm();
   const [activeCategory, setActiveCategory] = useState<string>('全部条目');
   const [searchKey, setSearchKey] = useState('');
   const [detailModalItem, setDetailModalItem] = useState<KnowledgeItemApi | null>(null);
@@ -123,7 +125,13 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({ currentUser }) => 
   };
 
   const handleDelete = async (item: KnowledgeItemApi) => {
-    if (!window.confirm(`确定删除条目「${item.title}」吗？`)) return;
+    const ok = await confirm({
+      title: '删除条目',
+      message: `确定删除条目「${item.title}」吗？删除后不可恢复。`,
+      danger: true,
+      confirmText: '删除',
+    });
+    if (!ok) return;
     const res = await api.deleteKnowledge(item.id);
     showToast(res.code === 200 ? '知识条目已删除' : res.message || '删除失败');
     if (res.code === 200) {

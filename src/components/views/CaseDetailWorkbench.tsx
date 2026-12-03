@@ -30,6 +30,7 @@ import {
 import { api } from '../../api/client';
 import { AuthenticatedUser } from '../LoginPage';
 import { hasPerm } from '../../auth/permissions';
+import { useConfirm } from '../ConfirmDialog';
 
 interface CaseDetailWorkbenchProps {
   caseId: string;
@@ -46,6 +47,7 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
   onDeleteCase,
   onUpdateCaseStatus,
 }) => {
+  const confirm = useConfirm();
   // 案件全量详情:从后端加载;失败展示错误态(不再编造占位数据)
   const [loadedCase, setLoadedCase] = useState<FullCaseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(true);
@@ -290,8 +292,16 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
     return () => window.removeEventListener('beforeunload', warnBeforeLeave);
   }, [reportDirty]);
 
-  const requestBack = () => {
-    if (reportDirty && !window.confirm('报告修改尚未保存,确定离开当前案件吗？')) return;
+  const requestBack = async () => {
+    if (reportDirty) {
+      const ok = await confirm({
+        title: '离开当前案件',
+        message: '报告修改尚未保存,确定离开当前案件吗？未保存的修改将丢失。',
+        danger: true,
+        confirmText: '离开',
+      });
+      if (!ok) return;
+    }
     onBack();
   };
 
@@ -352,7 +362,12 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
   const [depositing, setDepositing] = useState(false);
   const handleDeposit = async () => {
     if (depositing) return;
-    if (!window.confirm(`确定将案件 ${caseData.case_no} 沉淀为知识库教学案例吗？`)) return;
+    const ok = await confirm({
+      title: '沉淀为教学案例',
+      message: `确定将案件 ${caseData.case_no} 沉淀为知识库教学案例吗？`,
+      confirmText: '沉淀',
+    });
+    if (!ok) return;
     setDepositing(true);
     try {
       const res = await api.depositCase(caseData.case_no);
@@ -367,7 +382,13 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
 
   // 删除案件(管理员)
   const handleDelete = async () => {
-    if (!window.confirm(`确定删除案件 ${caseData.case_no} 吗？`)) return;
+    const ok = await confirm({
+      title: '删除案件',
+      message: `确定删除案件 ${caseData.case_no} 吗？删除后不再显示且没有恢复入口。`,
+      danger: true,
+      confirmText: '删除',
+    });
+    if (!ok) return;
     const res = await api.deleteCase(caseData.case_no);
     if (res.code === 200) {
       if (onDeleteCase) onDeleteCase(caseData.case_no);
@@ -1310,9 +1331,16 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        if (!reportDirty || window.confirm('报告修改尚未保存,确定取消吗？')) {
-                          setReportEditing(false);
-                        }
+                        void (async () => {
+                          if (!reportDirty || (await confirm({
+                            title: '取消编辑',
+                            message: '报告修改尚未保存,确定取消吗？未保存的修改将丢失。',
+                            danger: true,
+                            confirmText: '取消编辑',
+                          }))) {
+                            setReportEditing(false);
+                          }
+                        })();
                       }}
                       className="px-3 py-1 border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-50 text-[11.5px] cursor-pointer"
                     >
