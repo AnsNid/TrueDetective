@@ -11,3 +11,4 @@ coverage/
 .aistudio/
 .zcode/
 public/assets/aistudio/
+runtime/
