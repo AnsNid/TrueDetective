@@ -18,6 +18,7 @@ import type { EvidenceSummary } from '../../api/client';
 import { useApiData, LoadErrorBar, LoadingCards } from '../../api/hooks';
 import { hasPerm } from '../../auth/permissions';
 import { useConfirm } from '../ConfirmDialog';
+import { OverflowText } from '../OverflowText';
 
 interface EvidenceViewProps {
   onSelectCase?: (caseId: string) => void;
@@ -476,9 +477,7 @@ export const EvidenceView: React.FC<EvidenceViewProps> = ({ onSelectCase, curren
                     {supportPick?.credibility ?? '—'} 可信
                   </span>
                 </div>
-                <div className="font-bold text-slate-800 line-clamp-1">
-                  {supportPick?.name ?? '暂无支持证据'}
-                </div>
+                <OverflowText text={supportPick?.name ?? '暂无支持证据'} className="font-bold text-slate-800 line-clamp-1" preserveAction />
                 <p className="text-[10.5px] text-slate-600 leading-relaxed">
                   {supportPick ? `${supportPick.sourceOrg} · ${supportPick.date || '未注明日期'} · ${supportPick.caseId}` : '完成环节 6 交叉验证后自动汇入。'}
                 </p>
@@ -496,9 +495,7 @@ export const EvidenceView: React.FC<EvidenceViewProps> = ({ onSelectCase, curren
                     {disputePick?.sourceType ?? '—'}
                   </span>
                 </div>
-                <div className="font-bold text-slate-800 line-clamp-1">
-                  {disputePick?.name ?? '暂无争议证据'}
-                </div>
+                <OverflowText text={disputePick?.name ?? '暂无争议证据'} className="font-bold text-slate-800 line-clamp-1" preserveAction />
                 <p className="text-[10.5px] text-slate-600 leading-relaxed">
                   {disputePick ? `${disputePick.sourceOrg} · ${disputePick.date || '未注明日期'} · ${disputePick.caseId}` : '检索反驳证据后自动汇入。'}
                 </p>

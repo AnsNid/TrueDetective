@@ -111,6 +111,8 @@ export async function apiRequest<T = any>(
   try {
     const response = await fetch(`${BASE_URI}${endpoint}`, { ...options, headers });
     const json = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
+    // 已取消的请求即使收到 401，也不能清理当前会话。
+    if (options.signal?.aborted) throw options.signal.reason;
 
     if (response.status === 401) {
       clearSavedToken();
@@ -131,6 +133,7 @@ export async function apiRequest<T = any>(
     }
     return json;
   } catch (error) {
+    if (options.signal?.aborted) return { code: 201, message: '请求已取消', data: null as T };
     console.error(`API Request to ${endpoint} failed:`, error);
     return {
       code: 201,
@@ -455,7 +458,11 @@ export const api = {
 
   clues: (limit = 20) => apiRequest<{ list: any[] }>(`/clues?limit=${limit}`),
 
-  caseDetail: (caseNo: string) => apiRequest<any>(`/cases/${encodeURIComponent(caseNo)}`),
+  caseDetail: (caseNo: string, signal?: AbortSignal) =>
+    apiRequest<import('../data/caseDetailsData').FullCaseDetail>(
+      `/cases/${encodeURIComponent(caseNo)}`,
+      { signal, cache: 'no-store' }
+    ),
 
   runPipeline: (caseNo: string, step: number) =>
     apiRequest<{ executed: { step: number; name: string; detail: string; method: string }[]; detail: any }>(

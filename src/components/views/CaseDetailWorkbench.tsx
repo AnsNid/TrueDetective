@@ -27,10 +27,22 @@ import {
 import {
   FullCaseDetail,
 } from '../../data/caseDetailsData';
-import { api } from '../../api/client';
+import { api, getSavedToken } from '../../api/client';
 import { AuthenticatedUser } from '../LoginPage';
 import { hasPerm } from '../../auth/permissions';
 import { useConfirm } from '../ConfirmDialog';
+import { OverflowText } from '../OverflowText';
+
+const AUTO_PIPELINE_LABELS = {
+  queued: '后台自动核查排队中',
+  running: '后台自动核查进行中',
+  completed: '后台自动核查已完成',
+  stopped: '后台自动核查已停止',
+  interrupted: '后台自动核查已中断',
+};
+
+const isAutoPipelineActive = (pipeline: FullCaseDetail['auto_pipeline']) =>
+  pipeline?.state === 'queued' || pipeline?.state === 'running';
 
 interface CaseDetailWorkbenchProps {
   caseId: string;
@@ -49,39 +61,78 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
 }) => {
   const confirm = useConfirm();
   // 案件全量详情:从后端加载;失败展示错误态(不再编造占位数据)
-  const [loadedCase, setLoadedCase] = useState<FullCaseDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(true);
+  const [loadedCase, setCaseDetail] = useState<FullCaseDetail | null>(null);
+  const loadedCaseRef = useRef<FullCaseDetail | null>(null);
+  const setLoadedCase = React.useCallback((detail: FullCaseDetail | null) => {
+    loadedCaseRef.current = detail;
+    setCaseDetail(detail);
+  }, []);
   const [detailError, setDetailError] = useState<string | null>(null);
-
-  // 请求序号守卫:caseId 切换后旧响应直接丢弃,避免竞态串案
-  const detailSeq = React.useRef(0);
-  const loadCaseDetail = React.useCallback(() => {
-    const seq = ++detailSeq.current;
-    setDetailLoading(true);
-    setDetailError(null);
-    api
-      .caseDetail(caseId)
-      .then((res) => {
-        if (seq !== detailSeq.current) return;
-        if (res.code === 200 && res.data) {
-          setLoadedCase(res.data as FullCaseDetail);
-        } else {
-          setDetailError(res.message || '案件加载失败');
-        }
-      })
-      .finally(() => {
-        if (seq === detailSeq.current) setDetailLoading(false);
-      });
-  }, [caseId]);
+  const [detailReload, setDetailReload] = useState(0);
+  const detailAbort = useRef<AbortController | null>(null);
+  const loadCaseDetail = () => {
+    detailAbort.current?.abort();
+    setDetailReload((revision) => revision + 1);
+  };
 
   useEffect(() => {
     setLoadedCase(null);
-    loadCaseDetail();
-  }, [loadCaseDetail]);
+  }, [caseId, setLoadedCase]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    detailAbort.current = controller;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sessionToken = getSavedToken();
+    const sameSession = () => Boolean(sessionToken && getSavedToken() === sessionToken);
+
+    const refresh = async (polling = false) => {
+      const previousDetail = loadedCaseRef.current;
+      if (signal.aborted || (polling && (!sameSession() || !isAutoPipelineActive(previousDetail?.auto_pipeline)))) return;
+      const res = await api.caseDetail(caseId, signal);
+      if (signal.aborted || res.code === 401 || (sessionToken && !sameSession())) return;
+
+      let delay = 2000;
+      if (res.code === 200 && res.data) {
+        // 不用较早发出的 GET 覆盖已经写入页面的更新结果。
+        if (loadedCaseRef.current === previousDetail) setLoadedCase(res.data);
+        setDetailError(null);
+      } else {
+        // API 客户端将网络错误包装为 201；瞬时失败保留上次成功结果。
+        const retryable = res.code === 200 || res.code === 201 || res.code === 408 || res.code === 429 || res.code >= 500;
+        if (!polling || !retryable) setDetailError(res.message || '案件加载失败');
+        if (!retryable) return;
+        delay = 5000;
+      }
+
+      // 上次请求结束后才安排下一次，只在后台尚未结束时读取详情。
+      if (sameSession() && isAutoPipelineActive(loadedCaseRef.current?.auto_pipeline)) {
+        timer = setTimeout(() => void refresh(true), delay);
+      }
+    };
+
+    setDetailError(null);
+    void refresh();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      detailAbort.current = null;
+    };
+  }, [caseId, detailReload, setLoadedCase]);
 
   // State for interactive execution
   const [isRunningAll, setIsRunningAll] = useState(false);
   const [runningStepMsg, setRunningStepMsg] = useState<string | null>(null);
+  const manualPipelineLock = useRef(false);
+  const getManualPipelineCase = () => {
+    const detail = loadedCaseRef.current;
+    if (
+      !detail || manualPipelineLock.current || isAutoPipelineActive(detail.auto_pipeline) ||
+      !hasPerm(currentUser.permissions, 'case.execute')
+    ) return null;
+    return detail;
+  };
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [showLogDrawer, setShowLogDrawer] = useState(false);
 
@@ -92,13 +143,13 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
   const [submittingReview, setSubmittingReview] = useState(false);
   const [revisedConclusion, setRevisedConclusion] = useState('');
   const [revisedConfidence, setRevisedConfidence] = useState('');
-  const [checkItems, setCheckItems] = useState<{ [key: string]: boolean }>({});
+  const reviewChecklist = loadedCase?.review_checklist ?? [];
+  const [checkItems, setCheckItems] = useState<Record<string, boolean>>({});
   const caseMutationSeq = useRef(0);
-  // 审核清单由后端下发,加载后初始化勾选;清单为空时清空勾选,避免跨案件残留
+  // 切换案件或待审环节时清空勾选;同一轮审核刷新详情不影响已手动确认的项
   useEffect(() => {
-    const checklist: string[] = (loadedCase as any)?.review_checklist || [];
-    setCheckItems(checklist.length ? Object.fromEntries(checklist.map((item) => [item, true])) : {});
-  }, [loadedCase]);
+    setCheckItems({});
+  }, [caseId, loadedCase?.review_level, loadedCase?.report_editing]);
 
   // Trigger feedback toast
   const triggerToast = (msg: string) => {
@@ -123,12 +174,14 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
 
   // One-click Auto Verification (Steps 2-8, 逐环节调用后端流水线)
   const handleRunAutoPipeline = async () => {
-    if (isRunningAll || !hasPerm(currentUser.permissions, 'case.execute')) return;
-    const from = Math.max(2, caseData.stage + 1);
+    const detail = getManualPipelineCase();
+    if (!detail) return;
+    const from = Math.max(2, detail.stage + 1);
     if (from > 8) {
       triggerToast('自动核查环节已完成,请进入人工审核');
       return;
     }
+    manualPipelineLock.current = true;
     const seq = ++caseMutationSeq.current;
     setIsRunningAll(true);
     triggerToast('开始执行全流程自动核查（环节 2-8）...');
@@ -145,9 +198,9 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
     try {
       let completed = true;
       for (let step = from; step <= 8; step++) {
-        if (seq !== caseMutationSeq.current) return;
+        if (seq !== caseMutationSeq.current || isAutoPipelineActive(loadedCaseRef.current?.auto_pipeline)) return;
         setRunningStepMsg(`正在执行: 环节 ${step} · ${stepNames[step]}...`);
-        const res = await api.runPipeline(caseData.case_no, step);
+        const res = await api.runPipeline(detail.case_no, step);
         if (seq !== caseMutationSeq.current) return;
         if (res.code === 200 && res.data?.detail) {
           setLoadedCase(res.data.detail as FullCaseDetail);
@@ -161,6 +214,7 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
         triggerToast('自动核查完成！已生成报告，等待环节 9 人工审核终审。');
       }
     } finally {
+      manualPipelineLock.current = false;
       setRunningStepMsg(null);
       setIsRunningAll(false);
     }
@@ -171,12 +225,14 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
 
   // Re-run single step (调用后端重算并持久化)
   const handleRerunStep = async (stepNum: number, stepName: string) => {
-    if (rerunningStep !== null || isRunningAll || !hasPerm(currentUser.permissions, 'case.execute')) return;
+    const detail = getManualPipelineCase();
+    if (!detail || stepNum < 2 || stepNum > 8 || stepNum > detail.stage + 1) return;
+    manualPipelineLock.current = true;
     const seq = ++caseMutationSeq.current;
     setRerunningStep(stepNum);
     triggerToast(`正在重新执行环节 ${stepNum}：${stepName}...`);
     try {
-      const res = await api.runPipeline(caseData.case_no, stepNum);
+      const res = await api.runPipeline(detail.case_no, stepNum);
       if (seq !== caseMutationSeq.current) return;
       if (res.code === 200 && res.data?.detail) {
         setLoadedCase(res.data.detail as FullCaseDetail);
@@ -185,6 +241,7 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
         triggerToast(res.message || `环节 ${stepNum} 重新计算失败`);
       }
     } finally {
+      manualPipelineLock.current = false;
       setRerunningStep(null);
     }
   };
@@ -197,11 +254,9 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
       return;
     }
 
-    const selectedCheckItems = Object.entries(checkItems)
-      .filter(([_, checked]) => checked)
-      .map(([key]) => key);
+    const selectedCheckItems = reviewChecklist.filter((item) => checkItems[item] === true);
 
-    if (!Object.values(checkItems).some(Boolean)) {
+    if (!selectedCheckItems.length) {
       triggerToast('请至少完成一项核查规范检查');
       return;
     }
@@ -222,6 +277,7 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
         const detail = res.data.detail as FullCaseDetail;
         setLoadedCase(detail);
         setReviewComment('');
+        setCheckItems({});
         // 是否结案以后端返回状态为准: 四级审核流中 level<4 通过只是流转下一级,并非结案
         const done = detail.status === 'done';
         triggerToast(done ? '终审通过！案件已结案归档。' : res.message || '审核记录已保存。');
@@ -459,11 +515,32 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
     (!isStudioCase || isSuper || myReviewLevel === currentReviewLevel);
   const canManage = hasPerm(currentUser.permissions, 'case.delete');
   const canExecute = hasPerm(currentUser.permissions, 'case.execute');
+  const autoPipeline = caseData.auto_pipeline;
+  const autoActive = isAutoPipelineActive(autoPipeline);
+  const autoStopped = autoPipeline?.state === 'stopped' || autoPipeline?.state === 'interrupted';
+  // 同环节仍可能确实停止；只有已推进到更后环节时才忽略旧状态。
+  const staleStop = autoStopped && autoPipeline.step !== undefined && caseData.stage > autoPipeline.step;
+  const autoStepLabel = autoPipeline?.step === undefined ? '' : ` · 环节 ${autoPipeline.step}`;
+  const autoMessage = autoPipeline && !staleStop
+    ? autoPipeline.message?.trim() || `${AUTO_PIPELINE_LABELS[autoPipeline.state]}${autoStepLabel}`
+    : null;
+  const pipelineStatusMessage = runningStepMsg || autoMessage;
+  const pipelineBusy = autoActive || isRunningAll || rerunningStep !== null;
+  const pipelineBusyTitle = autoActive ? '后台自动核查执行期间不可手动执行' : '请等待当前核查完成';
+  const pipelineStatusSpins = Boolean(runningStepMsg || autoPipeline?.state === 'running');
+  const PipelineStatusIcon = pipelineStatusSpins
+    ? RefreshCw
+    : autoStopped ? AlertTriangle : autoPipeline?.state === 'completed' ? CheckCircle2 : Clock;
+  const pipelineStatusTone = pipelineStatusSpins ? 'text-blue-700' : autoStopped ? 'text-amber-800' : 'text-slate-600';
   const isImageClue = caseData.clue.content_type === 'image';
-  // 环节未完成的徽章文案: 有流水日志则取该环节 detail 的首个分句,区分「联网搜索未启用」与「联网搜索调用失败」
-  const stageFailLabel = (stage: number, fallback: string) =>
-    caseData.running_log.find((log) => log.stage === stage)?.detail.split(/[（(:：,，]/)[0] ||
-    fallback;
+  // 环节未完成的徽章显示日志首个分句，预览保留完整流水日志文案。
+  const stageFailText = (stage: number, fallback: string) => {
+    const detail = caseData.running_log.find((log) => log.stage === stage)?.detail;
+    return {
+      text: detail || fallback,
+      displayText: detail?.split(/[（(:：,，]/)[0] || fallback,
+    };
+  };
   const lastReturnedReview = (caseData.reviews ?? []).find((r) => r.action === 'returned');
   const canEditReport =
     canExecute &&
@@ -525,16 +602,12 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleRunAutoPipeline}
-            disabled={isRunningAll || !canExecute}
-            title={canExecute ? '从当前进度继续执行环节 2-8' : '当前角色无权执行自动核查'}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold text-white shadow-xs transition-colors cursor-pointer ${
-              isRunningAll
-                ? 'bg-blue-400 cursor-not-allowed'
-                : 'bg-[#2563EB] hover:bg-blue-700'
-            }`}
+            disabled={pipelineBusy || !canExecute}
+            title={!canExecute ? '当前角色无权执行自动核查' : pipelineBusy ? pipelineBusyTitle : '从当前进度继续执行环节 2-8'}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold text-white shadow-xs transition-colors cursor-pointer bg-[#2563EB] enabled:hover:bg-blue-700 disabled:bg-blue-500 disabled:cursor-not-allowed"
           >
             {isRunningAll ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              <RefreshCw className="w-3.5 h-3.5 motion-safe:animate-spin" />
             ) : (
               <Play className="w-3.5 h-3.5" />
             )}
@@ -633,10 +706,10 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
               <button
                 key={n}
                 onClick={() => handleRerunStep(n, STAGES.find((s) => s.num === n)?.name ?? '')}
-                disabled={rerunningStep !== null || isRunningAll || !canExecute || n > caseData.stage + 1}
-                title={!canExecute ? '当前角色无权执行核查' : n > caseData.stage + 1 ? '请先完成前置环节' : '重新计算此环节'}
+                disabled={pipelineBusy || !canExecute || n > caseData.stage + 1}
+                title={!canExecute ? '当前角色无权执行核查' : pipelineBusy ? pipelineBusyTitle : n > caseData.stage + 1 ? '请先完成前置环节' : '重新计算此环节'}
                 className={`px-2 py-1 bg-white rounded border border-slate-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                  rerunningStep === n ? 'text-blue-600 border-blue-300 animate-pulse' : 'hover:bg-slate-100 text-slate-700'
+                  rerunningStep === n ? 'text-blue-600 border-blue-300 motion-safe:animate-pulse' : 'enabled:hover:bg-slate-100 text-slate-700'
                 }`}
               >
                 {n}.{label}
@@ -647,14 +720,19 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
 
         {/* 9-Node Pipeline Step Indicator */}
         <div className="pt-2 border-t border-slate-100">
-          <div className="text-[11px] font-semibold text-slate-500 mb-2.5 flex items-center justify-between">
+          <div className="text-[11px] font-semibold text-slate-500 mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <span>9 环节推进全流程</span>
-            {runningStepMsg && (
-              <span className="text-blue-600 font-bold flex items-center gap-1.5 animate-pulse">
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                {runningStepMsg}
-              </span>
-            )}
+            <span role="status" aria-atomic="true" className="min-w-0 max-w-full">
+              {pipelineStatusMessage && (
+                <span className={`flex items-start gap-1.5 ${pipelineStatusTone}`}>
+                  <PipelineStatusIcon
+                    aria-hidden="true"
+                    className={`w-3 h-3 shrink-0 mt-0.5 ${pipelineStatusSpins ? 'motion-safe:animate-spin' : ''}`}
+                  />
+                  <span className="min-w-0 break-words">{pipelineStatusMessage}</span>
+                </span>
+              )}
+            </span>
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-9 gap-1.5 sm:gap-2">
             {STAGES.map((s) => {
@@ -663,7 +741,7 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
               return (
                 <div
                   key={s.num}
-                  className={`p-2 rounded-lg border text-center transition-all ${
+                  className={`p-2 rounded-lg border text-center motion-safe:transition-all ${
                     isCurrent
                       ? 'bg-blue-50 border-blue-500 shadow-xs ring-1 ring-blue-500/30'
                       : isPast
@@ -675,7 +753,7 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                     {isPast ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
                     ) : isCurrent ? (
-                      <span className="w-3.5 h-3.5 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center animate-pulse">
+                      <span className="w-3.5 h-3.5 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center motion-safe:animate-pulse">
                         {s.num}
                       </span>
                     ) : (
@@ -830,7 +908,7 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
 
             {!caseData.screening_result || caseData.screening_result.score === undefined ? (
               <div className="py-5 text-center text-[12px] text-slate-400">
-                尚未执行价值初筛，请点击上方「2.初筛」或一键自动核查。
+                {autoActive ? '价值初筛完成后将自动更新。' : '尚未执行价值初筛，请点击上方「2.初筛」或一键自动核查。'}
               </div>
             ) : (
             <>
@@ -964,9 +1042,10 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                       {Object.entries(claim.elements).map(([key, val]) => (
                         <div key={key} className="bg-white p-2 rounded border border-slate-200/70">
                           <span className="text-slate-400 text-[10px] block">{key}</span>
-                          <span className="font-medium text-slate-700 mt-0.5 block truncate">
-                            {val || '——'}
-                          </span>
+                          <OverflowText
+                            text={val || '——'}
+                            className="font-medium text-slate-700 mt-0.5 block truncate"
+                          />
                         </div>
                       ))}
                     </div>
@@ -995,9 +1074,10 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                   纯图片线索 · 跳过
                 </span>
               ) : caseData.pipeline_meta?.search === 'unavailable' || caseData.ai?.search === false ? (
-                <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-amber-50 text-amber-600 border border-amber-200">
-                  {stageFailLabel(4, '联网搜索未启用')}
-                </span>
+                <OverflowText
+                  {...stageFailText(4, '联网搜索未启用')}
+                  className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-amber-50 text-amber-600 border border-amber-200"
+                />
               ) : null}
             </div>
 
@@ -1049,7 +1129,11 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                         {r.date ? ` · ${r.date}` : ''}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">{r.snippet}</p>
+                    <OverflowText
+                      as="p"
+                      text={r.snippet}
+                      className="text-[11px] text-slate-500 leading-relaxed line-clamp-2"
+                    />
                   </div>
                 ))}
               </div>
@@ -1070,9 +1154,10 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                   标题精确检索
                 </span>
               ) : caseData.pipeline_meta?.trace === 'unavailable' ? (
-                <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-amber-50 text-amber-600 border border-amber-200">
-                  {stageFailLabel(5, isImageClue ? '反向搜图未启用' : '联网搜索未启用')}
-                </span>
+                <OverflowText
+                  {...stageFailText(5, isImageClue ? '反向搜图未启用' : '联网搜索未启用')}
+                  className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-amber-50 text-amber-600 border border-amber-200"
+                />
               ) : null}
             </div>
 
@@ -1187,9 +1272,10 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                             href={ev.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-blue-600 hover:underline flex items-center gap-1 font-medium line-clamp-1"
+                            className="text-blue-600 hover:underline flex items-center gap-1 font-medium"
                           >
-                            {ev.name} <ExternalLink className="w-3 h-3 shrink-0" />
+                            <OverflowText text={ev.name} className="min-w-0 line-clamp-1" preserveAction />
+                            <ExternalLink className="w-3 h-3 shrink-0" />
                           </a>
                         ) : (
                           <span className="font-medium text-slate-700">{ev.name}</span>
@@ -1219,8 +1305,8 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                       <td className="py-2.5 px-3 whitespace-nowrap font-medium text-emerald-600">
                         {ev.reliability}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-500 text-[11px] line-clamp-2">
-                        {ev.note}
+                      <td className="py-2.5 px-3 text-slate-500 text-[11px]">
+                        <OverflowText text={ev.note} className="line-clamp-2" />
                       </td>
                     </tr>
                   ))}
@@ -1431,9 +1517,10 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                     className="p-3 rounded-lg border border-slate-200 bg-slate-50/50 space-y-2 text-[11px]"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-800 truncate max-w-[180px]">
-                        {se.source_org}
-                      </span>
+                      <OverflowText
+                        text={se.source_org}
+                        className="font-bold text-slate-800 truncate max-w-[180px] min-w-0"
+                      />
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                           se.grade === 'A'
@@ -1598,20 +1685,18 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                   核查工作规范勾选项 (必检)
                 </label>
                 <div className="space-y-1.5 bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
-                  {Object.entries(checkItems).map(([item, checked]) => (
+                  {reviewChecklist.map((item) => (
                     <label
                       key={item}
                       className="flex items-center gap-2 cursor-pointer select-none text-[11px] text-slate-700"
                     >
                       <input
                         type="checkbox"
-                        checked={checked}
-                        onChange={(e) =>
-                          setCheckItems((prev) => ({
-                            ...prev,
-                            [item]: e.target.checked,
-                          }))
-                        }
+                        checked={checkItems[item] === true}
+                        onChange={(e) => {
+                          const checked = e.currentTarget.checked;
+                          setCheckItems((prev) => ({ ...prev, [item]: checked }));
+                        }}
                         className="rounded text-blue-600 focus:ring-0 cursor-pointer"
                       />
                       <span>{item}</span>

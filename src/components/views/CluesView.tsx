@@ -15,6 +15,7 @@ import { api } from '../../api/client';
 import type { AuthenticatedUser } from '../LoginPage';
 import { hasPerm } from '../../auth/permissions';
 import { useConfirm } from '../ConfirmDialog';
+import { OverflowText } from '../OverflowText';
 
 interface CluesViewProps {
   onSuccessSubmit?: (caseId: string, caseTitle: string) => void;
@@ -130,12 +131,13 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
     });
   }, []);
 
+  const originalText = content.trim();
   const handleTranslateLLM = async () => {
-    if (!content.trim() || isTranslating) return;
+    if (!originalText || isTranslating) return;
     setIsTranslating(true);
     setTranslateError(null);
     try {
-      const res = await api.translate(content.trim());
+      const res = await api.translate(originalText);
       if (res.code === 200 && res.data?.text) {
         setTranslation(res.data.text);
       } else {
@@ -335,7 +337,7 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
       {/* Toast notifications */}
       {submittedToast && (
         <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-lg flex items-center justify-between shadow-sm">
-          <span>✓ 线索提交成功！已自动创建核查任务，系统已推进至环节 2 (价值初筛)。</span>
+          <span>✓ 线索提交成功！已自动创建核查任务，可在案件详情查看核查进度。</span>
           <button
             onClick={() => setSubmittedToast(false)}
             className="text-emerald-800 font-semibold underline cursor-pointer"
@@ -550,9 +552,7 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
                     {isRecognizing ? '识图中(LLM 调用,约 10-30 秒)…' : '识别图中信息(多模态)'}
                   </button>
                   {imageFileName && (
-                    <span className="text-[10.5px] text-slate-500 truncate max-w-[220px]" title={imageFileName}>
-                      {imageFileName}
-                    </span>
+                    <OverflowText text={imageFileName} className="min-w-0 text-[10.5px] text-slate-500 truncate max-w-[220px]" />
                   )}
                 </div>
                 {isUploading && <div className="text-[10.5px] text-blue-600">图片上传中…</div>}
@@ -609,13 +609,16 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
                   <button
                     type="button"
                     onClick={handleTranslateLLM}
-                    disabled={isTranslating}
-                    className="text-[10.5px] text-[#2563EB] hover:text-blue-800 font-semibold cursor-pointer underline flex items-center gap-1"
+                    disabled={!originalText || isTranslating}
+                    aria-describedby={!originalText ? 'clue-translation-source-hint' : undefined}
+                    className="text-[10.5px] text-[#2563EB] enabled:hover:text-blue-800 font-semibold cursor-pointer underline flex items-center gap-1 disabled:text-slate-400 disabled:no-underline disabled:cursor-not-allowed"
                   >
                     {isTranslating ? '正在翻译(LLM 调用中,约 10 秒)…' : '调用 LLM 翻译成中文'}
                   </button>
                 </div>
-                {translateError && (
+                {!originalText ? (
+                  <div id="clue-translation-source-hint" className="text-[10.5px] text-slate-500">请先填写待核查原文</div>
+                ) : translateError && (
                   <div className="text-[10.5px] text-amber-600">⚠ {translateError}</div>
                 )}
                 <input
@@ -775,7 +778,7 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
                   <option value="未关联">未关联</option>
                   {recentCases.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.id} · {c.title.slice(0, 14)}
+                      {c.id} · {c.title}
                     </option>
                   ))}
                 </select>
@@ -841,7 +844,7 @@ export const CluesView: React.FC<CluesViewProps> = ({ onSuccessSubmit, currentUs
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="text-slate-400 tabular-nums shrink-0">{c.clueNo}</span>
-                        <span className="text-slate-700 font-medium truncate">{c.title}</span>
+                        <OverflowText text={c.title} className="min-w-0 text-slate-700 font-medium truncate" />
                       </div>
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200 shrink-0 ml-2">
                         {c.submittedBy}

@@ -18,7 +18,7 @@
 |---|---|---|---|
 | 登录 | `/login` | 账号密码登录，token 会话保持 | `POST /login` |
 | 工作台 | `/workbench` | KPI 总览、待人工审核、九环节漏斗、信源可信度雷达、进行中案件、12 周趋势、24×7 热力图 | `GET /dashboardMetrics?range=` `GET /dashboardOverview` `GET /dashboardCharts`(三路并行) |
-| 线索中心 | `/clues` | 新建线索并自动创建核查任务(推进至环节 2);案件编号按年递增,形如 `FC-2026-0017`,前缀为中性缩写占位、可用后端 `DETECTIVE_CASE_NO_PREFIX` 覆盖(最终前缀待定) | `POST /createClue` |
+| 线索中心 | `/clues` | 新建线索并自动创建核查任务(提交时为环节 1，后台自动执行环节 2–8，进度以案件详情为准);案件编号按年递增,形如 `FC-2026-0017`,前缀为中性缩写占位、可用后端 `DETECTIVE_CASE_NO_PREFIX` 覆盖(最终前缀待定) | `POST /createClue` |
 | 核查任务 | `/tasks` | 任务列表检索、筛选与状态追踪 | `GET /tasks` |
 | 案件工作台 | `/cases/:caseId` | 九环节全流程：初筛→拆解→检索→出处→交叉→信源→报告→人工审核；支持单环节重算、一键自动核查、**四级串行审核(成员→部长→负责人→超管)**、驳回回退报告修改与重新提交、报告 AI 文本页面编辑、**PDF/Word 双格式导出**、删除 | `GET /cases/{no}` `POST /cases/{no}/pipeline` `POST /cases/{no}/reviews` `PUT /cases/{no}/report` `POST /cases/{no}/submitReport` `GET /cases/{no}/export?format=pdf\|docx` `DELETE /cases/{no}` |
 | 证据库 | `/evidence` | 证据材料归档与关联案件 | `GET /evidence` |

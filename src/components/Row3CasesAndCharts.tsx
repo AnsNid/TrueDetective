@@ -4,6 +4,7 @@ import {
   IMAGE_AUTH_SEGMENTS,
   OngoingCaseItem,
 } from '../data/dashboardData';
+import { OverflowText } from './OverflowText';
 
 interface Row3CasesAndChartsProps {
   ongoingCases: OngoingCaseItem[];
@@ -98,21 +99,21 @@ export const Row3CasesAndCharts: React.FC<Row3CasesAndChartsProps> = ({
           {/* X-Axis Category Labels */}
           <div className="flex items-center justify-between gap-0.5 pt-1.5">
             {conclusionDistribution.map((item) => (
-              <span
+              <OverflowText
                 key={item.label}
-                className="flex-1 text-center text-[9.5px] text-slate-400 whitespace-nowrap truncate"
-              >
-                {item.label}
-              </span>
+                text={item.label}
+                className="flex-1 min-w-0 text-center text-[9.5px] text-slate-400 whitespace-nowrap truncate"
+              />
             ))}
           </div>
         </div>
 
         {/* Bottom Insight Bar */}
         <div className="mt-1.5 bg-[#F8FAFC] rounded-lg px-3 py-1 flex items-center justify-between gap-2">
-          <span className="text-[10.5px] text-slate-400 truncate">
-            {topConclusion ? `${topConclusion.label}类占比最高 · 需加强语境补证` : '暂无定论数据'}
-          </span>
+          <OverflowText
+            text={topConclusion ? `${topConclusion.label}类占比最高 · 需加强语境补证` : '暂无定论数据'}
+            className="min-w-0 text-[10.5px] text-slate-400 truncate"
+          />
           <span className="px-2 py-0.5 rounded-full bg-orange-50 text-[#D97706] font-semibold text-[10.5px] whitespace-nowrap tabular-nums">
             误导 {misleadingPct}%
           </span>
@@ -170,8 +171,8 @@ export const Row3CasesAndCharts: React.FC<Row3CasesAndChartsProps> = ({
                       <td className="py-2 pr-1.5 font-mono text-[10.5px] text-slate-500 tabular-nums whitespace-nowrap">
                         {item.caseId}
                       </td>
-                      <td className="py-2 pr-2 text-slate-700 font-medium truncate">
-                        {item.title}
+                      <td className="py-2 pr-2 text-slate-700 font-medium">
+                        <OverflowText text={item.title} className="block truncate" preserveAction />
                       </td>
                       <td className="py-2 pr-1.5 whitespace-nowrap">
                         <div className="flex items-center gap-1">

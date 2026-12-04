@@ -15,6 +15,7 @@ import { useApiData, LoadErrorBar, LoadingCards } from '../../api/hooks';
 import type { AuthenticatedUser } from '../LoginPage';
 import { hasPerm } from '../../auth/permissions';
 import { useConfirm } from '../ConfirmDialog';
+import { OverflowText } from '../OverflowText';
 
 interface HistoryViewProps {
   onSelectCaseDetail?: (caseId: string) => void;
@@ -262,12 +263,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   </span>
                   {getConclusionBadge(c.conclusion)}
                 </div>
-                <h3 className="text-[12px] font-bold text-slate-900 mt-1 line-clamp-1">
-                  {c.title}
-                </h3>
-                <p className="text-[11px] text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">
-                  {c.summary}
-                </p>
+                <OverflowText as="h3" text={c.title} className="text-[12px] font-bold text-slate-900 mt-1 line-clamp-1" />
+                <OverflowText as="p" text={c.summary} className="text-[11px] text-slate-500 mt-1.5 line-clamp-2 leading-relaxed" />
               </div>
 
               <div>

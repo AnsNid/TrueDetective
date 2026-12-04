@@ -4,6 +4,7 @@ import {
   SOURCE_CREDIBILITY_AXES,
 } from '../data/dashboardData';
 import { computeRadarPolygonPoints } from '../utils/dashboardLogic';
+import { OverflowText } from './OverflowText';
 
 interface Row2Props {
   funnelSteps?: typeof FUNNEL_STEPS;
@@ -72,9 +73,7 @@ export const Row2FunnelAndCredibility: React.FC<Row2Props> = ({
               return (
                 <div key={step.label} className="flex flex-col">
                   {/* Step Label */}
-                  <span className="text-[10.5px] text-slate-400 whitespace-nowrap truncate">
-                    {step.label}
-                  </span>
+                  <OverflowText text={step.label} className="text-[10.5px] text-slate-400 whitespace-nowrap truncate" />
 
                   {/* Step Count */}
                   <span

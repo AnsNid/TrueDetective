@@ -15,6 +15,7 @@ import { useApiData, LoadErrorBar, LoadingCards } from '../../api/hooks';
 import type { AuthenticatedUser } from '../LoginPage';
 import { hasPerm } from '../../auth/permissions';
 import { useConfirm } from '../ConfirmDialog';
+import { OverflowText } from '../OverflowText';
 
 const CATEGORIES = ['全部条目', '核查规范', '核查方法', '信源分级', '典型案例'] as const;
 
@@ -351,7 +352,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({ currentUser }) => 
                         <span className="text-[10px] text-slate-400">更新 {item.updatedDate}</span>
                       </div>
                       <div className="text-[13px] font-bold text-[#0F172A] mb-1">{item.title}</div>
-                      <p className="text-[11.5px] text-slate-500 leading-relaxed line-clamp-2">{item.content}</p>
+                      <OverflowText as="p" text={item.content} className="text-[11.5px] text-slate-500 leading-relaxed line-clamp-2" preserveAction />
                     </div>
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
                       <span className="flex items-center gap-1 text-[11px] text-slate-400">

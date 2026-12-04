@@ -1,6 +1,7 @@
 import React from 'react';
 import { PendingReviewItem, TimeRangeMetrics } from '../data/dashboardData';
 import { useElementWidth } from '../utils/useElementWidth';
+import { OverflowText } from './OverflowText';
 
 interface Row1OverviewProps {
   metrics: TimeRangeMetrics;
@@ -262,9 +263,7 @@ export const Row1Overview: React.FC<Row1OverviewProps> = ({
                         <span className="w-4.5 h-4.5 rounded-full bg-blue-50 text-[#2563EB] text-[10px] font-semibold flex items-center justify-center shrink-0">
                           {item.avatarChar}
                         </span>
-                        <span className="text-slate-700 font-medium whitespace-nowrap truncate">
-                          {item.submitter}
-                        </span>
+                        <OverflowText text={item.submitter} className="min-w-0 text-slate-700 font-medium whitespace-nowrap truncate" preserveAction />
                       </div>
                     </td>
                     <td className="py-1.5 pr-2 text-slate-500 font-mono text-[11px] tabular-nums whitespace-nowrap">
@@ -282,9 +281,7 @@ export const Row1Overview: React.FC<Row1OverviewProps> = ({
 
         {/* Bottom Alert Bar */}
         <div className="mt-2 bg-[#F8FAFC] rounded-lg px-3 py-1 flex items-center justify-between gap-2">
-          <span className="text-[10.5px] text-slate-400 truncate">
-            超时未审核将自动升级至终审组
-          </span>
+          <OverflowText text="超时未审核将自动升级至终审组" className="min-w-0 text-[10.5px] text-slate-400 truncate" />
           <span className="px-2 py-0.5 rounded-full bg-red-50 text-[#EF4444] font-semibold text-[10.5px] whitespace-nowrap tabular-nums">
             待审 {pendingReviews.length} 条
           </span>

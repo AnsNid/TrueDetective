@@ -67,6 +67,12 @@ export interface FullCaseDetail {
   status: 'received' | 'running' | 'reporting' | 'reviewing' | 'done';
   stage: number;
   stage_name: string;
+  /** 后台自动核查状态;旧案件可能未返回此字段 */
+  auto_pipeline?: {
+    state: 'queued' | 'running' | 'completed' | 'stopped' | 'interrupted';
+    step?: number;
+    message?: string;
+  } | null;
   priority: '高' | '中' | '低';
   assignee: string;
   /** 所属体系: studio=工作室(四级审核流) / teaching=教学(单级终审) */
@@ -74,6 +80,7 @@ export interface FullCaseDetail {
   /** 当前待审级别 1-4(仅工作室) */
   review_level?: number;
   review_level_label?: string;
+  review_checklist?: string[];
   /** 驳回后报告修改中(重新提交后才可继续审核) */
   report_editing?: boolean;
   final_conclusion: string;

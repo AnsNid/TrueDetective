@@ -3,6 +3,7 @@ import { useElementWidth } from '../../utils/useElementWidth';
 import { api } from '../../api/client';
 import type { StatisticsPayload, StatisticsRange } from '../../api/client';
 import { useApiData, LoadErrorBar, LoadingCards } from '../../api/hooks';
+import { OverflowText } from '../OverflowText';
 
 const FUNNEL_COLORS = ['#3B82F6', '#60A5FA', '#60A5FA', '#93C5FD', '#F59E0B', '#94A3B8', '#10B981'];
 const PLATFORM_COLORS = ['#2563EB', '#3B82F6', '#60A5FA', '#93C5FD', '#BFDBFE', '#DBEAFE'];
@@ -228,7 +229,7 @@ export const StatisticsView: React.FC = () => {
           <div className="h-36 pt-4 flex items-end justify-between gap-1.5 px-1">
             {conclusionBars.length ? (
               conclusionBars.map((bar) => (
-                <div key={bar.label} className="flex-1 flex flex-col items-center gap-1">
+                <div key={bar.label} className="flex-1 min-w-0 flex flex-col items-center gap-1">
                   <span className="text-[10px] font-bold text-slate-700 tabular-nums">
                     {bar.value}
                   </span>
@@ -241,9 +242,7 @@ export const StatisticsView: React.FC = () => {
                       }}
                     ></div>
                   </div>
-                  <span className="text-[9.5px] text-slate-500 truncate w-full text-center">
-                    {bar.label}
-                  </span>
+                  <OverflowText text={bar.label} className="text-[9.5px] text-slate-500 truncate w-full text-center" />
                 </div>
               ))
             ) : (

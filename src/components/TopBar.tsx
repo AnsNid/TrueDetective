@@ -9,6 +9,7 @@ import { AuthenticatedUser } from './LoginPage';
 import { api, clearSavedToken } from '../api/client';
 import type { SiteConfig, TaskItemApi } from '../api/client';
 import { useApiData } from '../api/hooks';
+import { OverflowText } from './OverflowText';
 
 interface TopBarProps {
   searchQuery: string;
@@ -110,7 +111,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               className="w-full flex items-center gap-2 px-3 py-2 hover:bg-blue-50 transition-colors cursor-pointer text-left"
             >
               <span className="font-mono text-[10px] text-slate-400 tabular-nums shrink-0">{s.id}</span>
-              <span className="flex-1 min-w-0 truncate text-[11.5px] text-slate-700">{s.title}</span>
+              <OverflowText text={s.title} className="flex-1 min-w-0 truncate text-[11.5px] text-slate-700" preserveAction />
               <span
                 className={`shrink-0 px-1.5 py-0.5 rounded text-[9.5px] font-semibold ${
                   s.status === '已结案'
@@ -166,9 +167,11 @@ export const TopBar: React.FC<TopBarProps> = ({
         <span className="w-5 h-5 rounded-full bg-blue-100 text-[#2563EB] font-semibold text-[10.5px] flex items-center justify-center shrink-0">
           {currentUser.avatarChar}
         </span>
-        <span className={`font-medium text-slate-700 max-w-[96px] truncate ${compact ? '' : 'text-[11.5px]'}`}>
-          {currentUser.displayName} · {currentUser.roleLabel}
-        </span>
+        <OverflowText
+          text={`${currentUser.displayName} · ${currentUser.roleLabel}`}
+          className={`min-w-0 font-medium text-slate-700 max-w-[96px] truncate ${compact ? '' : 'text-[11.5px]'}`}
+          preserveAction
+        />
         {currentUser.roleSystem ? (
           <span
             title={`角色体系：${currentUser.roleSystem === 'teaching' ? '教学' : '工作室'}`}

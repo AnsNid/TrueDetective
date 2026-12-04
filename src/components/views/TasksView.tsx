@@ -17,6 +17,7 @@ import { LoadErrorBar, LoadingCards } from '../../api/hooks';
 import type { AuthenticatedUser } from '../LoginPage';
 import { hasPerm } from '../../auth/permissions';
 import { useConfirm } from '../ConfirmDialog';
+import { OverflowText } from '../OverflowText';
 
 interface TasksViewProps {
   onOpenNewClue?: () => void;
@@ -466,7 +467,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             教学
                           </span>
                         ) : null}
-                        <span className="font-medium text-slate-800 line-clamp-1">{task.title}</span>
+                        <OverflowText text={task.title} className="min-w-0 font-medium text-slate-800 line-clamp-1" preserveAction />
                       </div>
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">

@@ -18,6 +18,7 @@ import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { ScrollToTop } from './components/ScrollToTop';
 import { ConfirmProvider } from './components/ConfirmDialog';
+import { OverflowPreviewProvider } from './components/OverflowText';
 import { LoginPage, AuthenticatedUser } from './components/LoginPage';
 import { api, getSavedToken, setSavedToken, clearSavedToken, AUTH_EXPIRED_EVENT } from './api/client';
 import type { TaskItemApi } from './api/client';
@@ -98,8 +99,10 @@ export default function App() {
   return (
     <RouterImpl>
       <ConfirmProvider>
-        <ScrollToTop />
-        <AppShell />
+        <OverflowPreviewProvider>
+          <ScrollToTop />
+          <AppShell />
+        </OverflowPreviewProvider>
       </ConfirmProvider>
     </RouterImpl>
   );
