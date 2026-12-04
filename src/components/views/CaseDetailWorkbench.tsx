@@ -460,6 +460,10 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
   const canManage = hasPerm(currentUser.permissions, 'case.delete');
   const canExecute = hasPerm(currentUser.permissions, 'case.execute');
   const isImageClue = caseData.clue.content_type === 'image';
+  // 环节未完成的徽章文案: 有流水日志则取该环节 detail 的首个分句,区分「联网搜索未启用」与「联网搜索调用失败」
+  const stageFailLabel = (stage: number, fallback: string) =>
+    caseData.running_log.find((log) => log.stage === stage)?.detail.split(/[（(:：,，]/)[0] ||
+    fallback;
   const lastReturnedReview = (caseData.reviews ?? []).find((r) => r.action === 'returned');
   const canEditReport =
     canExecute &&
@@ -981,19 +985,20 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                   环节 4 · 多语种检索结果 ({caseData.search_results.length} 条)
                 </h2>
               </div>
-              {(caseData as any).pipeline_meta?.search === 'search' ? (
+              {/* 徽章以后端记录的执行方式为准:尚未执行不渲染,只有联网搜索当前确实关闭时才提前提示未启用 */}
+              {caseData.pipeline_meta?.search === 'search' ? (
                 <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-blue-50 text-blue-600 border border-blue-200">
                   Tavily 联网检索
                 </span>
-              ) : (caseData as any).pipeline_meta?.search === 'skip' ? (
+              ) : caseData.pipeline_meta?.search === 'skip' ? (
                 <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
                   纯图片线索 · 跳过
                 </span>
-              ) : (
+              ) : caseData.pipeline_meta?.search === 'unavailable' || caseData.ai?.search === false ? (
                 <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-amber-50 text-amber-600 border border-amber-200">
-                  联网搜索未启用
+                  {stageFailLabel(4, '联网搜索未启用')}
                 </span>
-              )}
+              ) : null}
             </div>
 
             {/* Keywords */}
@@ -1018,7 +1023,7 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
 
             {caseData.search_results.length === 0 ? (
               <div className="py-5 text-center text-[12px] text-slate-400">
-                {(caseData as any).pipeline_meta?.search === 'skip'
+                {caseData.pipeline_meta?.search === 'skip'
                   ? '纯图片线索，跳过文本检索。'
                   : '暂无检索结果。联网搜索由 TAVILY_API_KEY 启用，未配置时本环节不产出数据。'}
               </div>
@@ -1060,13 +1065,13 @@ export const CaseDetailWorkbench: React.FC<CaseDetailWorkbenchProps> = ({
                   环节 5 · 出处追踪 ({caseData.trace_results.length} 条)
                 </h2>
               </div>
-              {(caseData as any).pipeline_meta?.trace === 'search' ? (
+              {caseData.pipeline_meta?.trace === 'search' ? (
                 <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-blue-50 text-blue-600 border border-blue-200">
                   标题精确检索
                 </span>
-              ) : (caseData as any).pipeline_meta?.trace === 'unavailable' ? (
+              ) : caseData.pipeline_meta?.trace === 'unavailable' ? (
                 <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-amber-50 text-amber-600 border border-amber-200">
-                  {isImageClue ? '反向搜图未启用' : '联网搜索未启用'}
+                  {stageFailLabel(5, isImageClue ? '反向搜图未启用' : '联网搜索未启用')}
                 </span>
               ) : null}
             </div>

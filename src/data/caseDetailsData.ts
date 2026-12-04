@@ -128,6 +128,10 @@ export interface FullCaseDetail {
   };
   source_evals: SourceEvaluation[];
   running_log: RunningLogEntry[];
+  /** 各环节最近一次执行方式(键: screening/claims/search/trace/evidence/evals/report;值: llm/search/rule/template/skip/unavailable) */
+  pipeline_meta?: Record<string, unknown>;
+  /** 读取时刻的能力可用性(后台开关 + Key 是否配置) */
+  ai?: { llm: boolean; search: boolean };
   clue: {
     id: number;
     clue_no: string;
